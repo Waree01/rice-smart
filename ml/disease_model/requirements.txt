@@ -1,10 +1,15 @@
 # RiceSmart disease model — training dependencies.
 # Install with:  pip install -r ml/disease_model/requirements.txt
 #
-# TensorFlow is pinned to 2.15 (Keras 2). Do NOT bump to >=2.16 — those
-# versions default to Keras 3, which breaks train.py (model.fit callbacks,
-# the .keras checkpoint format, and the TFLite INT8 converter API all change).
+# TensorFlow 2.15 (Keras 2) is the reference pin for a local Python 3.9-3.11 env.
+# TF 2.16+ defaults to Keras 3, which breaks train.py — BUT train.py sets
+# TF_USE_LEGACY_KERAS=1, so on TF 2.16+ you can instead `pip install tf_keras`
+# to keep Keras 2 behaviour (this is what the Colab notebook does, since current
+# Colab runs Python 3.12 and has no TF 2.15 wheel).
 tensorflow==2.15.0
+# For TF 2.16+ environments (e.g. current Google Colab), install this instead of
+# pinning TF 2.15, and keep TF_USE_LEGACY_KERAS=1 (train.py sets it for you):
+# tf_keras
 
 # Image loading / preprocessing
 numpy<2.0

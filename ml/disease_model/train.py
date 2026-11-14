@@ -13,21 +13,35 @@ Output:
 
 Dataset (canonical source)
 --------------------------
-Mendeley "Rice Diseases Image Dataset" — Hasan et al. (2019)
-License  : CC BY 4.0  (attribution required; see ml/disease_model/README.md)
-URL      : https://data.mendeley.com/datasets/fwcj7stb8r/1
-Citation : Hasan, Md. Jahid; Mahbub, Shahin; Alom, Md. Shamim; Nasim, Md. Abdul (2019),
-           "Rice Disease Image Dataset", Mendeley Data, V1,
-           doi: 10.17632/fwcj7stb8r.1
+HuggingFace "sharmin3/Rice-Leaf-Disease" — 7,420 images, 5 classes captured
+from a single source (consistent domain): Bacterial Blight, Blast, Brown Spot,
+Healthy, Tungro. Maps 1:1 onto our 5 canonical app classes.
+URL : https://huggingface.co/datasets/sharmin3/Rice-Leaf-Disease
 
-Download the zip, unzip to ml/disease_model/data/mendeley_rice_disease/, then run:
-    python train.py
-(USE_LOCAL_DATA defaults to True; no HuggingFace auth required.)
+Two ways to feed the data:
+
+  1. LOCAL mode (default, recommended for Colab) — the companion notebook
+     `train_disease_colab.ipynb` downloads the dataset with `load_dataset(...)`
+     and writes it to ./data/rice_disease/<canonical_class>/*.jpg, then runs
+     this script with USE_LOCAL_DATA=true. Streams from disk (no OOM).
+
+  2. HF mode — set USE_LOCAL_DATA=false to load sharmin3/Rice-Leaf-Disease
+     directly via the `datasets` library (loads decoded images into RAM;
+     ~4-5 GB for 7.4k images — prefer LOCAL mode on the free Colab tier).
+
+No HuggingFace auth required (public dataset).
 """
 
 # %% Phase 0 — Imports + config
 import json
 import os
+
+# Force Keras 2 semantics. Native on TF 2.15; on TF 2.16+ (Keras 3 default) this
+# routes tf.keras to the `tf_keras` package so the callbacks and the TFLite
+# converter below keep working. Must be set BEFORE tensorflow is imported.
+# (Harmless on TF 2.15. On TF 2.16+ run `pip install tf_keras` first.)
+os.environ.setdefault("TF_USE_LEGACY_KERAS", "1")
+
 import sys
 from pathlib import Path
 
@@ -38,11 +52,14 @@ from PIL import Image
 # Constants — change these before re-running if needed
 # ---------------------------------------------------------------------------
 IMG_SIZE = 224
+# 5-class taxonomy. The first 4 are disease conditions; `healthy` (Paddy
+# Doctor's "normal") is the negative class. `healthy` MUST stay last so index
+# order matches disease_labels.txt readers.
 CLASSES = [
     "rice_blast",
     "brown_spot",
     "bacterial_leaf_blight",
-    "sheath_blight",
+    "tungro",
     "healthy",
 ]
 BATCH_SIZE = 32
@@ -54,45 +71,63 @@ REPRESENTATIVE_SAMPLES = 200  # samples used for INT8 calibration
 
 # ---------------------------------------------------------------------------
 # Dataset class names → our canonical 5-class IDs.
-# Multiple source names can map to the same canonical class
-# (e.g., Mendeley splits blast into Leaf Blast and Neck Blast;
-# we collapse both into rice_blast to keep the app at 5 classes).
+# Multiple source names can map to the same canonical class (e.g. a dataset
+# that splits blast into "Leaf Blast" + "Neck Blast" collapses to rice_blast).
 # Keys are normalised (lowercase, spaces/hyphens → underscores) before lookup.
+# Covers Paddy Doctor (anthony2261/paddy-disease-classification) label names
+# and sharmin3/Rice-Leaf-Disease names, plus our canonical IDs, so both LOCAL
+# mode (folders named by canonical id) and HF mode work unchanged. Source
+# classes outside the 5-class taxonomy are dropped (mapped to None).
 # ---------------------------------------------------------------------------
 CLASS_ALIASES: dict[str, str] = {
-    "leaf_blast":            "rice_blast",
-    "neck_blast":            "rice_blast",
-    "blast":                 "rice_blast",
-    "rice_blast":            "rice_blast",
-    "bacterial_blight":      "bacterial_leaf_blight",
-    "bacterial_leaf_blight": "bacterial_leaf_blight",
-    "brown_spot":            "brown_spot",
-    "sheath_blight":         "sheath_blight",
-    "healthy":               "healthy",
+    # → rice_blast
+    "leaf_blast":                "rice_blast",
+    "neck_blast":                "rice_blast",
+    "blast":                     "rice_blast",
+    "rice_blast":                "rice_blast",
+    # → brown_spot
+    "brown_spot":                "brown_spot",
+    "brownspot":                 "brown_spot",
+    # → bacterial_leaf_blight
+    "bacterial_blight":          "bacterial_leaf_blight",
+    "bacterialblight":           "bacterial_leaf_blight",
+    "bacterial_leaf_blight":     "bacterial_leaf_blight",
+    # → tungro
+    "tungro":                    "tungro",
+    # → healthy  ("normal" is Paddy Doctor's name for the healthy class)
+    "healthy":                   "healthy",
+    "normal":                    "healthy",
 }
 
 # ---------------------------------------------------------------------------
-# Primary dataset (Mendeley, CC BY 4.0) — covers all 5 classes.
-# Download from https://data.mendeley.com/datasets/fwcj7stb8r/1
-# Unzip into:  ml/disease_model/data/mendeley_rice_disease/
-# Structure:   data/mendeley_rice_disease/<class_folder>/<image_files>
+# Primary dataset — Paddy Doctor (anthony2261/paddy-disease-classification),
+# 10,407 images; all 5 canonical classes present (its extra classes are
+# dropped by CLASS_ALIASES). sharmin3/Rice-Leaf-Disease is merged in as a
+# second, cleaner-domain source by the companion notebook.
+# LOCAL mode (default): the companion notebook exports the merged datasets to
+#   ml/disease_model/data/rice_disease/<canonical_class>/<image_files>
+# and this script streams from there. Structure:
+#   data/rice_disease/rice_blast|brown_spot|.../healthy/*.jpg
 # ---------------------------------------------------------------------------
 USE_LOCAL_DATA = os.environ.get("USE_LOCAL_DATA", "true").lower() == "true"
-LOCAL_DATA_DIR = Path(os.environ.get("LOCAL_DATA_DIR", "./data/mendeley_rice_disease"))
+LOCAL_DATA_DIR = Path(os.environ.get("LOCAL_DATA_DIR", "./data/rice_disease"))
 
 # ---------------------------------------------------------------------------
-# Fallback: HuggingFace Subh775 (Apache-2.0) — 4 classes only; kept for
-# reference. Phase 1 will abort if any of our 5 required classes is missing.
-# To use: set USE_LOCAL_DATA=false (or export USE_LOCAL_DATA=false before run)
+# HF mode (USE_LOCAL_DATA=false): load a single dataset straight from the Hub.
+# Paddy Doctor carries all 5 canonical classes on its own, so it is the right
+# single-source fallback. Public, no auth. Loads decoded images into RAM —
+# prefer LOCAL mode on the free Colab tier. Phase 1 aborts if any of our 5
+# classes is missing.
 # ---------------------------------------------------------------------------
-# DATASET_NAME = "Subh775/Rice-Disease-Classification-Dataset"
-DATASET_NAME = "Subh775/Rice-Disease-Classification-Dataset"  # fallback reference only
+DATASET_NAME = "anthony2261/paddy-disease-classification"
 
 FALLBACK_DATASET_HINT = (
-    "Mendeley 'Rice Diseases Image Dataset' (CC BY 4.0): "
-    "https://data.mendeley.com/datasets/fwcj7stb8r/1  "
-    "Download the zip, unzip to ml/disease_model/data/mendeley_rice_disease/, "
-    "then run: python train.py  (USE_LOCAL_DATA defaults to true)."
+    "anthony2261/paddy-disease-classification (HuggingFace, 10.4k images; "
+    "we keep 5 classes): https://huggingface.co/datasets/anthony2261/paddy-disease-classification  "
+    "Use the companion notebook train_disease_colab.ipynb to auto-download and "
+    "export it to ml/disease_model/data/rice_disease/, then run: python train.py "
+    "(USE_LOCAL_DATA defaults to true). Or run with USE_LOCAL_DATA=false to pull "
+    "it straight from the Hub."
 )
 
 # Output goes to assets/models/ (two levels up from this script)
@@ -282,7 +317,12 @@ else:
 
 # %% Phase 2 — Preprocess + split
 import tensorflow as tf  # noqa: E402 — imported after dataset verification
-from tensorflow.keras.applications.efficientnet import preprocess_input  # noqa: E402
+
+# NOTE: images are kept in the raw [0,255] range end-to-end. MobileNetV2 needs
+# its input normalised to [-1,1], but we bake that normalisation INTO the model
+# as a Rescaling layer (Phase 3) instead of doing it in the data pipeline. This
+# keeps the on-device input contract simple (feed raw uint8 0..255) and lets the
+# INT8 converter calibrate on the [0,255] range.
 
 print("\n### Phase 2 — Building tf.data.Dataset")
 
@@ -303,8 +343,7 @@ if USE_LOCAL_DATA:
     def load_local_image(path_tensor, label):
         path = path_tensor.numpy().decode("utf-8")
         img = Image.open(path)
-        arr = decode_pil_image(img)
-        arr = preprocess_input(arr)  # EfficientNet-style scaling
+        arr = decode_pil_image(img)  # raw [0,255]; normalised inside the model
         return arr, label
 
     def tf_load_local(path, label):
@@ -335,8 +374,7 @@ else:
         if ds_label not in hf_label_to_our_idx:
             return None  # drop out-of-scope classes
         our_label = hf_label_to_our_idx[ds_label]
-        img = decode_pil_image(example["image"])
-        img = preprocess_input(img)
+        img = decode_pil_image(example["image"])  # raw [0,255]; normalised in model
         return img, our_label
 
     def build_split_ds(split_name: str):
@@ -412,26 +450,34 @@ train_ds_unbatched = train_ds_raw
 
 
 # %% Phase 3 — Build model
-print("\n### Phase 3 — Building EfficientNetB0 model")
+print("\n### Phase 3 — Building MobileNetV2 model")
 
 from tensorflow.keras import layers, Model  # noqa: E402
-from tensorflow.keras.applications import EfficientNetB0  # noqa: E402
+from tensorflow.keras.applications import MobileNetV2  # noqa: E402
 
 # Augmentation layers (only active during training via `training=True`)
 data_augmentation = tf.keras.Sequential(
     [
-        layers.RandomFlip("horizontal"),
-        layers.RandomRotation(0.1),
-        layers.RandomZoom(0.1),
+        # Strong augmentation to reduce the lab-to-field generalization gap
+        # (robustness to lighting / angle / position / colour variation).
+        layers.RandomFlip("horizontal_and_vertical"),
+        layers.RandomRotation(0.25),
+        layers.RandomZoom(0.2),
+        layers.RandomTranslation(0.1, 0.1),
+        layers.RandomContrast(0.3),
+        layers.RandomBrightness(0.3, value_range=(0.0, 255.0)),
     ],
     name="augmentation",
 )
 
-# Build functional model so augmentation is clearly in the graph
+# Build functional model so augmentation + normalisation are clearly in the graph.
+# Input is raw pixels [0,255]; a Rescaling layer maps them to MobileNetV2's
+# expected [-1,1] range INSIDE the model, so the on-device input stays uint8.
 inputs = layers.Input(shape=(IMG_SIZE, IMG_SIZE, 3), name="input_image")
 x = data_augmentation(inputs)
+x = layers.Rescaling(1.0 / 127.5, offset=-1.0, name="normalize")(x)  # [0,255] → [-1,1]
 
-base_model = EfficientNetB0(
+base_model = MobileNetV2(
     weights="imagenet",
     include_top=False,
     input_shape=(IMG_SIZE, IMG_SIZE, 3),
@@ -440,10 +486,10 @@ base_model.trainable = False  # frozen for stage 1
 
 x = base_model(x, training=False)
 x = layers.GlobalAveragePooling2D(name="gap")(x)
-x = layers.Dropout(0.2, name="dropout")(x)
+x = layers.Dropout(0.3, name="dropout")(x)
 outputs = layers.Dense(len(CLASSES), activation="softmax", name="predictions")(x)
 
-model = Model(inputs, outputs, name="rice_disease_efficientnetb0")
+model = Model(inputs, outputs, name="rice_disease_mobilenetv2")
 model.summary(line_length=100)
 
 print(f"\nBase model layers: {len(base_model.layers)}")
@@ -548,7 +594,7 @@ print(cm)
 training_report = {
     "version": "1.0.0",
     "dataset": DATASET_NAME if not USE_LOCAL_DATA else str(LOCAL_DATA_DIR),
-    "architecture": "EfficientNetB0",
+    "architecture": "MobileNetV2",
     "img_size": IMG_SIZE,
     "classes": CLASSES,
     "test_accuracy_keras": float(test_acc),
@@ -571,7 +617,7 @@ if test_acc < MIN_TEST_ACCURACY:
     print("The model is not good enough to ship. Possible actions:")
     print("  - Increase EPOCHS_STAGE1 / EPOCHS_STAGE2")
     print("  - Use a larger or better-balanced dataset")
-    print("  - Reduce Dropout or try EfficientNetB1/B2")
+    print("  - Reduce Dropout, add epochs, or try a heavier backbone (EfficientNet-B0)")
     print("=" * 60)
     sys.exit(1)
 
@@ -588,8 +634,9 @@ def representative_dataset_gen():
     for img, _ in train_ds_unbatched:
         if count >= REPRESENTATIVE_SAMPLES:
             break
-        # INT8 input expects uint8 [0, 255]; preprocess_input mapped to [-1,1]-ish range
-        # We feed the float32 preprocessed tensor here — the converter handles quant params.
+        # `img` is float32 in raw [0,255] (normalisation is a Rescaling layer
+        # inside the model). We feed that tensor here; the converter derives INT8
+        # quant params from this range so the uint8 model input maps 0..255 → 0..255.
         img_batch = tf.expand_dims(img, axis=0)  # (1, 224, 224, 3)
         yield [img_batch]
         count += 1
@@ -615,7 +662,7 @@ if size_bytes > MAX_TFLITE_BYTES:
     print()
     print("=" * 60)
     print(f"ABORT: TFLite file size {size_mb:.2f} MB exceeds {MAX_TFLITE_BYTES/(1024*1024):.0f} MB limit.")
-    print("Consider: pruning, weight clustering, or switching to EfficientNetB0-lite.")
+    print("Consider: pruning, weight clustering, or float16 quantization instead of INT8.")
     print("=" * 60)
     sys.exit(1)
 
@@ -635,10 +682,10 @@ print(f"TFLite output : {output_details[0]['shape']}  dtype={output_details[0]['
 tflite_y_true, tflite_y_pred = [], []
 for batch_imgs, batch_labels in test_ds:
     for img, label in zip(batch_imgs.numpy(), batch_labels.numpy()):
-        # Convert float32 preprocessed image back to uint8 for INT8 model
-        # EfficientNet preprocess_input maps [0,255] → roughly [-1, 1].
-        # Reverse: add 1, divide by 2, multiply by 255, clip, cast.
-        img_uint8 = np.clip(((img + 1.0) / 2.0 * 255.0), 0, 255).astype(np.uint8)
+        # `img` is raw [0,255] (the model normalises internally via its Rescaling
+        # layer). The INT8 input was calibrated on that same range, so we feed the
+        # pixels straight through as uint8.
+        img_uint8 = np.clip(np.round(img), 0, 255).astype(np.uint8)
         img_input = np.expand_dims(img_uint8, axis=0)  # (1, 224, 224, 3)
         interpreter.set_tensor(input_details[0]["index"], img_input)
         interpreter.invoke()
@@ -692,6 +739,6 @@ print("Next steps:")
 print("  git add assets/models/rice_disease.tflite \\")
 print("          assets/models/disease_labels.txt \\")
 print("          ml/disease_model/training_report.json")
-print("  git commit -m 'feat(ml): add INT8 EfficientNetB0 rice disease TFLite model'")
+print("  git commit -m 'feat(ml): add INT8 MobileNetV2 rice disease TFLite model'")
 print("  gh pr create  # closes #30")
 print("=" * 60)

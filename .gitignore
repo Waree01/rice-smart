@@ -102,3 +102,7 @@ doc/api/
 .claude/agents/*-memory/
 # Local issue drafts (not for the repo)
 .github/.issue-draft-*.md
+
+# Python
+__pycache__/
+*.pyc

@@ -5,41 +5,36 @@ Before the thesis defence they need to be swapped for real TFLite
 weights. This doc lists the dataset sources and layouts expected by the
 training scripts in `scripts/`.
 
-## Rice disease classification (EfficientNet-B0)
+## Rice disease classification (MobileNetV2)
 
 ### Layout
 
 ```
-datasets/rice_disease/
+data/rice_disease/
 ├── rice_blast/*.jpg
 ├── brown_spot/*.jpg
 ├── bacterial_leaf_blight/*.jpg
-├── sheath_blight/*.jpg
+├── tungro/*.jpg
 └── healthy/*.jpg
 ```
 
 Folder names MUST match the `id` field in `assets/knowledge_base/diseases.json`.
 
-### Sources
+### Source (canonical)
 
 | Source | URL | Notes |
 | ------ | --- | ----- |
-| Rice Leaf Diseases (Kaggle) | https://www.kaggle.com/datasets/vbookshelf/rice-leaf-diseases | 5,932 images, 3 classes — good starting set |
-| Rice Diseases Image Dataset | https://www.kaggle.com/datasets/minhhuy2810/rice-diseases-image-dataset | 3,355 images, 4 classes |
-| Plant Village (rice subset) | https://www.kaggle.com/datasets/emmarex/plantdisease | Large tree of crop diseases; filter for rice |
-| RiceLeafs GitHub | https://github.com/aldrin233/RiceDiseases-DataSet | ~400 images per class, Thai-friendly lighting |
-| Author-collected | Field photos from Sukhothai / Phichit provinces | Captured with app prototype |
+| `sharmin3/Rice-Leaf-Disease` (HuggingFace) | https://huggingface.co/datasets/sharmin3/Rice-Leaf-Disease | 7,420 images, 5 classes (Bacterial Blight, Blast, Brown Spot, Healthy, Tungro), single source. Auto-downloads, no auth. **Used by the pipeline.** |
+| Author-collected (future) | Field photos from Sukhothai / Phichit provinces | Optional Thai images to fine-tune / evaluate domain robustness |
 
 ### Training
 
-```bash
-pip install tensorflow==2.15 pillow numpy scikit-learn
-python scripts/train_disease_model.py \
-    --data datasets/rice_disease \
-    --output assets/models
-```
+Canonical pipeline lives in **`ml/disease_model/`** (not `scripts/`):
 
-Expected wall-clock on an M-series Mac: ~20 minutes for 5k images at 15 epochs.
+- **Colab (recommended):** open `ml/disease_model/train_disease_colab.ipynb`, set a T4 GPU, Run all.
+- **Local:** see `ml/disease_model/README.md` (needs Python 3.9–3.11 + TF 2.15).
+
+Expected wall-clock: ~35–60 min on a Colab T4.
 
 ### Validation targets (thesis)
 
@@ -50,80 +45,76 @@ Expected wall-clock on an M-series Mac: ~20 minutes for 5k images at 15 epochs.
 
 ---
 
-## Rice pest detection (YOLOv5s INT8)
+## Rice pest identification (MobileNetV2 INT8 classifier)
+
+Same architecture and on-device contract as the disease model — an image
+**classifier** (one pest per photo), not a YOLO detector. Trained by
+`ml/pest_model/train.py`; see `ml/pest_model/README.md` for the full runbook.
 
 ### Layout
 
-Standard YOLO format:
+Image-folder classification format (`LOCAL` mode, the default):
 
 ```
-datasets/pest/
-├── images/
-│   ├── train/*.jpg
-│   └── val/*.jpg
-├── labels/
-│   ├── train/*.txt       # one object per line: class cx cy w h (normalized)
-│   └── val/*.txt
-└── data.yaml
+ml/pest_model/data/rice_pest/
+├── brown_planthopper/*.jpg
+├── rice_stem_borer/*.jpg      # or asiatic_rice_borer/ + yellow_rice_borer/
+├── rice_leaffolder/*.jpg      # or rice_leaf_roller/
+├── rice_leafhopper/*.jpg
+└── rice_gall_midge/*.jpg
 ```
 
-`data.yaml`:
-
-```yaml
-path: datasets/pest
-train: images/train
-val: images/val
-names:
-  - brown_planthopper
-  - rice_stem_borer
-  - rice_leaffolder
-  - rice_bug
-  - golden_apple_snail
-```
+Folder names are matched via `CLASS_ALIASES` in `train.py`, so IP102's own class
+names work directly. **Classes (5):** `brown_planthopper`, `rice_stem_borer`,
+`rice_leaffolder`, `rice_leafhopper`, `rice_gall_midge` — all present in the
+IP102 rice subset.
 
 ### Sources
 
 | Source | URL | Notes |
 | ------ | --- | ----- |
-| IP102 Pest Dataset | https://github.com/xpwu95/IP102 | 75k images, 102 pest classes — filter to rice subset |
-| Rice Pest IP102 subset | curated from IP102; see `scripts/filter_ip102.py` | Not included; derive with IP102 class mapping |
+| Zenodo Rice Pest Dataset (primary) | https://zenodo.org/records/8418217 (DOI 10.5281/zenodo.8418217) | 3,156 images, 10 species-named folders, ~66 MB. Direct download, **no login/token**. All 5 of our classes present. Used by `train_pest_colab.ipynb` |
+| IP102 Pest Dataset (alternate) | Kaggle `rtlmhjbn/ip02-dataset` (mirror of https://github.com/xpwu95/IP102) | 75k images, 102 classes; rice subset covers all 5 (0-indexed idx 0,3,4,5,7,11). Needs a `kaggle.json` token |
 | IRRI Pest Gallery | http://www.knowledgebank.irri.org/ | Photo reference for manual labeling |
-| Author-collected | Field photos + labelme annotations | 200+ images per class |
+| Author-collected | Own Thai field photos | Optional, to reduce the lab-to-field gap |
+
+> Earlier drafts included `rice_bug` and `golden_apple_snail`; both were dropped
+> for lack of a usable classification dataset (the snail is a mollusc, absent from
+> insect datasets). Adding either back needs a separate source (Roboflow /
+> iNaturalist / GBIF).
 
 ### Training
 
 ```bash
-pip install ultralytics onnx onnx-tf tensorflow==2.15 pyyaml
-python scripts/train_pest_model.py --data datasets/pest/data.yaml
+pip install -r ml/pest_model/requirements.txt
+python ml/pest_model/train.py            # LOCAL mode (default)
 ```
 
-Expected wall-clock on an M-series Mac with MPS: ~45 minutes for 50 epochs on a 2k-image set.
+Recommended: run on Colab (T4 GPU), same as the disease model. Expected ~45–75 min.
 
 ### Validation targets (thesis)
 
-- mAP@0.5 ≥ 0.70
-- Per-class AP matrix
-- Model size ≤ 7 MB after INT8 quantization
-- Frame latency ≤ 120 ms on a mid-range Android phone
+- Top-1 accuracy ≥ 0.70 (look-alike species; abort threshold in `train.py`)
+- Per-class precision / recall / F1 + confusion matrix (watch planthopper vs
+  leafhopper and the two borers)
+- Model size ≤ 15 MB after INT8 quantization; INT8 accuracy drop ≤ 2 pp
 
 ---
 
-## Swapping mocks for real models
+## Wiring the models into the app
 
-After running the training scripts above, the `.tflite` files land in
-`assets/models/`. Then in the Flutter app:
+Both inference services are **already wired to real TFLite** (uint8 224×224×3
+input, argmax over a float32 softmax, labels read at runtime). Nothing to code —
+just drop the trained artifacts into `assets/models/` (already bundled by
+`pubspec.yaml`):
 
-1. In `lib/features/disease_detection/services/disease_inference_service.dart`,
-   replace the body of `_runModel` with a real `Interpreter.fromAsset(...)`
-   call. The code comment in that file lists the exact preprocessing
-   (resize to 224×224, EfficientNet preprocess).
-2. Same for `lib/features/pest_identification/services/pest_inference_service.dart` —
-   use the YOLO post-processing path (letterbox → inference → NMS).
-3. Ship the labels files:
-   - `assets/models/disease_labels.txt`
-   - `assets/models/pest_labels.txt`
-4. Bump the app version in `pubspec.yaml` and update the README's
-   "Current state" notes.
+- **Disease:** `rice_disease.tflite` + `disease_labels.txt` — present and working.
+- **Pest:** `rice_pest.tflite` + `pest_labels.txt` — produced by
+  `ml/pest_model/train.py`. Until they exist, `pest_inference_service.dart`
+  shows "ยังไม่ได้ติดตั้งโมเดลจำแนกแมลง" instead of crashing.
+
+After dropping in a new model: bump the app version in `pubspec.yaml`,
+`flutter run`, and scan a sample of each class to confirm the Thai labels.
 
 ---
 

@@ -1,188 +1,113 @@
 # RiceSmart Disease Model — Training Pipeline
 
-## Purpose
+Trains a **MobileNetV2** classifier on rice-leaf disease images and exports a
+quantized **INT8 TFLite** model for on-device inference in the RiceSmart app.
 
-This pipeline trains an EfficientNet-B0 model on rice disease images and exports
-a quantized INT8 TFLite file ready for on-device inference in the RiceSmart Flutter app.
-Outputs land at:
+**Classes (5):** `rice_blast` · `brown_spot` · `bacterial_leaf_blight` ·
+`tungro` · `healthy`
+
+Outputs:
 
 ```
-assets/models/rice_disease.tflite   — INT8 TFLite model (<15 MB hard limit)
+assets/models/rice_disease.tflite   — INT8 TFLite model (< 15 MB hard limit)
 assets/models/disease_labels.txt    — 5 class IDs in model output order
-ml/disease_model/training_report.json — accuracy + confusion matrix
+ml/disease_model/training_report.json — accuracy + confusion matrix + per-class F1
 ```
 
 ---
 
-## Step 0 — Download the Mendeley dataset (required)
+## Dataset
 
-The canonical training dataset is:
+[`anthony2261/paddy-disease-classification`](https://huggingface.co/datasets/anthony2261/paddy-disease-classification)
+(Paddy Doctor) — 10,407 images, real field photos; all 5 of our classes are
+present (its extra classes are dropped by `CLASS_ALIASES`). Merged with
+[`sharmin3/Rice-Leaf-Disease`](https://huggingface.co/datasets/sharmin3/Rice-Leaf-Disease)
+(7,420 images, clean single-leaf domain) by the Colab notebook to reduce the
+lab-to-field gap. Both auto-download via `datasets.load_dataset` — **no login, no
+manual upload**. `CLASS_ALIASES` in `train.py` maps the datasets' names onto our
+canonical class IDs.
 
-> **Rice Diseases Image Dataset** — Hasan et al. (2019)
-> License: **CC BY 4.0** (permissive; attribution required — see [Attribution](#attribution) below)
-> URL: https://data.mendeley.com/datasets/fwcj7stb8r/1
-> DOI: 10.17632/fwcj7stb8r.1
-
-### How to download
-
-1. Open https://data.mendeley.com/datasets/fwcj7stb8r/1
-2. Click **Download** (no account required for CC BY datasets)
-3. Save the zip file
-4. Unzip into `ml/disease_model/data/mendeley_rice_disease/`
-
-Expected folder structure after unzipping:
-
-```
-ml/disease_model/data/mendeley_rice_disease/
-├── Bacterial Leaf Blight/
-├── Brown Spot/
-├── Leaf Blast/        ← collapsed into rice_blast by CLASS_ALIASES
-├── Neck Blast/        ← collapsed into rice_blast by CLASS_ALIASES
-├── Sheath Blight/
-└── Healthy/
-```
-
-The training script normalises folder names (lowercase, spaces → underscores) and
-applies `CLASS_ALIASES` so `Leaf Blast` and `Neck Blast` are both treated as
-`rice_blast`. No manual renaming needed.
-
-**No HuggingFace authentication required.** `USE_LOCAL_DATA` defaults to `true`.
+> Cite both datasets in the thesis and the in-app About screen; verify licenses
+> before any commercial release.
 
 ---
 
-## Quick Start (Google Colab — recommended)
+## Recommended: Google Colab (one click)
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/your-org/rice-smart/blob/main/ml/disease_model/train.py)
+Use **`train_disease_colab.ipynb`** (in this folder). It is fully self-contained.
 
-> Replace `your-org` with the actual GitHub org/user before sharing the badge.
+1. Open the notebook in [Google Colab](https://colab.research.google.com/) (File → Upload notebook).
+2. **Runtime → Change runtime type → `T4 GPU`** → Save.
+3. **Runtime → Run all.**
+4. ~35–60 min later it downloads `rice_disease.tflite`, `disease_labels.txt`, and
+   `training_report.json` automatically.
 
-### Step-by-step on Colab
-
-```python
-# Cell 1 — clone the repo (use a personal access token for a private repo)
-import os
-TOKEN = "ghp_your_token_here"   # Settings → Developer settings → PAT (classic)
-os.environ["GITHUB_TOKEN"] = TOKEN
-!git clone https://{TOKEN}@github.com/nenoteerawat/rice-smart.git
-%cd rice-smart
-```
-
-```python
-# Cell 2 — install dependencies
-!pip install -q -r ml/disease_model/requirements.txt
-```
-
-```python
-# Cell 3 — upload the Mendeley zip you downloaded in Step 0, then:
-!unzip -q Rice_Disease_Dataset.zip -d ml/disease_model/data/mendeley_rice_disease
-```
-
-```python
-# Cell 4 — run the pipeline (USE_LOCAL_DATA=true is the default)
-%run ml/disease_model/train.py
-```
-
-```python
-# Cell 5 — download outputs from Colab
-from google.colab import files
-files.download("assets/models/rice_disease.tflite")
-files.download("assets/models/disease_labels.txt")
-files.download("ml/disease_model/training_report.json")
-```
+No repo clone, no GitHub token, no dataset upload required — the notebook downloads
+the dataset itself.
 
 ---
 
-## Quick Start (local machine with GPU)
+## Alternative: local machine
 
-Minimum VRAM: ~8 GB (EfficientNet-B0 at batch 32).
-CUDA 11.8 + cuDNN 8.6 recommended for TF 2.15.
+TensorFlow 2.15 requires **Python 3.9–3.11** (do NOT use 3.12/3.13 — no TF 2.15 wheels).
+On Apple Silicon use `tensorflow-macos`.
 
 ```bash
 cd rice-smart/ml/disease_model
 
-# 1. Install deps
-pip install -r requirements.txt
+# create a 3.11 env (example with pyenv/venv), then:
+pip install -r requirements.txt        # or: pip install tensorflow-macos==2.15 tensorflow-metal ...
 
-# 2. Download + unzip the Mendeley dataset into ./data/mendeley_rice_disease/
-#    (see Step 0 above)
-
-# 3. Run — USE_LOCAL_DATA defaults to true
-python train.py
+# LOCAL mode expects images at ./data/rice_disease/<class>/*.jpg
+# The Colab notebook's Cell 3 shows how to export the HF dataset into that layout,
+# or run straight from the Hub:
+USE_LOCAL_DATA=false python train.py
 ```
+
+Both `train.py` and the notebook run the same pipeline; the notebook just wraps the
+download/export/download steps for Colab.
 
 ---
 
-## Fallback: HuggingFace dataset
+## Pipeline stages (train.py)
 
-The HuggingFace dataset `Subh775/Rice-Disease-Classification-Dataset` (Apache-2.0)
-is kept as a commented reference in `train.py`. It only has 4 classes and **will
-cause Phase 1 to abort** because `sheath_blight` and `bacterial_leaf_blight` are
-missing. Use the Mendeley dataset above instead.
-
-To try the HF path anyway (for experimentation):
-
-```bash
-USE_LOCAL_DATA=false python train.py
-```
+1. Load + verify the 5 classes are all present (aborts loudly if any is missing).
+2. Build `tf.data` datasets, 80/10/10 split.
+3. MobileNetV2 with an augmentation + `Rescaling` front-end (input stays uint8 [0,255]) and a 5-way softmax head.
+4. Two-stage training: head-only (10 ep), then fine-tune last 30 base layers (20 ep).
+   Early stopping + LR reduction.
+5. Evaluate: test accuracy, per-class precision/recall/F1, confusion matrix.
+   Aborts if accuracy < 0.80.
+6. Convert to INT8 TFLite (uint8 input, float32 output). Aborts if > 15 MB.
+7. Verify TFLite accuracy vs Keras (aborts if INT8 drop > 2 pp).
+8. Write `disease_labels.txt`.
 
 ---
 
 ## Expected runtime
 
-| Hardware | Stage 1 (10 ep) | Stage 2 (20 ep) | Total |
-|----------|-----------------|-----------------|-------|
-| Colab T4 (free) | ~10 min | ~25 min | ~35–60 min |
-| Colab A100 | ~4 min | ~10 min | ~15–20 min |
-| RTX 3080 (local) | ~8 min | ~20 min | ~30–40 min |
-
-Times assume ~4 000 images (full Mendeley dataset). Early stopping may reduce epochs.
+| Hardware | Total (30 epochs, early stopping may shorten) |
+|----------|-----------------------------------------------|
+| Colab T4 (free) | ~35–60 min |
+| Colab A100 | ~15–20 min |
 
 ---
 
-## Output files (relative to repo root)
+## After training
 
-| File | Description |
-|------|-------------|
-| `assets/models/rice_disease.tflite` | INT8 quantized model, <15 MB hard limit |
-| `assets/models/disease_labels.txt` | 5 class IDs, one per line, matching model output order |
-| `ml/disease_model/training_report.json` | Accuracy, confusion matrix, per-class F1 |
-
----
-
-## What to do after training
-
-1. Verify `training_report.json`: test accuracy >= 0.80, TFLite accuracy drop <= 0.02.
-2. Stage the output files:
-   ```bash
-   git add assets/models/rice_disease.tflite \
-           assets/models/disease_labels.txt \
-           ml/disease_model/training_report.json
-   ```
-3. Commit and open a PR that closes #30:
-   ```bash
-   git commit -m "feat(ml): add INT8 EfficientNetB0 rice disease TFLite model"
-   gh pr create --title "feat(ml): rice disease TFLite model" --body "Closes #30"
-   ```
-
----
-
-## Updating the model
-
-1. Bump the `"version"` field in `training_report.json` before re-running.
-2. Re-run `train.py` with the same or updated dataset.
-3. Replace `assets/models/rice_disease.tflite` with the new file.
-4. Open a new PR — do not amend the previous merge commit.
+1. Check `training_report.json`: test accuracy ≥ 0.80, INT8 drop ≤ 0.02.
+2. Drop `rice_disease.tflite` + `disease_labels.txt` into `assets/models/`.
+3. Wire `_runModel` in
+   `lib/features/disease_detection/services/disease_inference_service.dart`
+   to a real `Interpreter.fromAsset(...)` call (input uint8 [0,255], argmax over
+   the float32 softmax, map index → `disease_labels.txt`).
+4. Commit the model + labels + report; open a PR.
 
 ---
 
 ## Attribution
 
-This model is trained on the **Rice Diseases Image Dataset** by Hasan et al., 2019:
+Trained on **sharmin3/Rice-Leaf-Disease** (HuggingFace Datasets):
+https://huggingface.co/datasets/sharmin3/Rice-Leaf-Disease
 
-> Hasan, Md. Jahid; Mahbub, Shahin; Alom, Md. Shamim; Nasim, Md. Abdul (2019),
-> "Rice Disease Image Dataset", Mendeley Data, V1, doi: 10.17632/fwcj7stb8r.1
-> https://data.mendeley.com/datasets/fwcj7stb8r/1
-> License: CC BY 4.0
-
-Per CC BY 4.0, this attribution must also appear in the app's About / Licenses screen.
-See issue #37 for the in-app credits screen implementation.
+Include this citation in the thesis and the in-app About / Licenses screen.

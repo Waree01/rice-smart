@@ -1,0 +1,102 @@
+{
+  "version": "1.0.0",
+  "dataset": "sharmin3/Rice-Leaf-Disease",
+  "architecture": "MobileNetV2",
+  "img_size": 224,
+  "classes": [
+    "rice_blast",
+    "brown_spot",
+    "bacterial_leaf_blight",
+    "tungro",
+    "healthy"
+  ],
+  "test_accuracy_keras": 0.9986577033996582,
+  "test_loss_keras": 0.004958018194884062,
+  "per_class_metrics": {
+    "rice_blast": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 144.0
+    },
+    "brown_spot": {
+      "precision": 0.9937888198757764,
+      "recall": 1.0,
+      "f1-score": 0.9968847352024922,
+      "support": 160.0
+    },
+    "bacterial_leaf_blight": {
+      "precision": 1.0,
+      "recall": 0.9937106918238994,
+      "f1-score": 0.9968454258675079,
+      "support": 159.0
+    },
+    "tungro": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 132.0
+    },
+    "healthy": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 150.0
+    },
+    "accuracy": 0.9986577181208054,
+    "macro avg": {
+      "precision": 0.9987577639751553,
+      "recall": 0.9987421383647799,
+      "f1-score": 0.998746032214,
+      "support": 745.0
+    },
+    "weighted avg": {
+      "precision": 0.9986660552753345,
+      "recall": 0.9986577181208054,
+      "f1-score": 0.9986576917387013,
+      "support": 745.0
+    }
+  },
+  "confusion_matrix": [
+    [
+      144,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      160,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      1,
+      158,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      132,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      150
+    ]
+  ],
+  "epochs_stage1": 10,
+  "epochs_stage2": 13,
+  "test_accuracy_tflite": 0.9959731543624161,
+  "tflite_size_mb": 2.59,
+  "accuracy_drop_int8": 0.0027
+}

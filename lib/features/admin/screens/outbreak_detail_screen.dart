@@ -38,6 +38,14 @@ class OutbreakDetailScreen extends ConsumerWidget {
           pointCount: c.reportCount,
           message: _message(c),
         );
+    // Also publish to the community feed as an official announcement so
+    // every farmer sees the verified outbreak in their feed.
+    await ref.read(communityFeedServiceProvider).postAnnouncement(
+          conditionNameTh: c.conditionNameTh,
+          message: _message(c),
+          provinceTh: c.provinceTh,
+        );
+    ref.invalidate(feedPostsProvider);
     refreshAdmin(ref);
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -92,16 +100,19 @@ class _Body extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          // Top alert card — redFill bg + redBorder + redInk content
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: AppColors.error.withValues(alpha: 0.08),
+              color: AppColors.redFill,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+              border: const Border.fromBorderSide(
+                BorderSide(color: AppColors.redBorder),
+              ),
             ),
             child: Row(
               children: [
-                const Icon(Icons.warning_amber, color: AppColors.error),
+                const Icon(Icons.warning_amber, color: AppColors.redInk),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -110,11 +121,14 @@ class _Body extends StatelessWidget {
                       Text(
                         cluster.conditionNameTh,
                         style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.error,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.redInk,
                         ),
                       ),
-                      const Text('ตรวจพบเข้าเกณฑ์การระบาด'),
+                      const Text(
+                        'ตรวจพบเข้าเกณฑ์การระบาด',
+                        style: TextStyle(color: AppColors.redInk),
+                      ),
                     ],
                   ),
                 ),
@@ -122,28 +136,35 @@ class _Body extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
+          // Stat bar — 3 surfaceMuted tiles
           Row(
             children: [
               _Stat(
-                  label: 'จุดที่พบ',
-                  value: '${cluster.reportCount}',
-                  color: AppColors.error,),
+                label: 'จุดที่พบ',
+                value: '${cluster.reportCount}',
+                color: AppColors.redInk,
+              ),
               const SizedBox(width: 8),
               const _Stat(label: 'รัศมี', value: '5 กม.'),
               const SizedBox(width: 8),
-              _Stat(label: 'ช่วงพบ', value: '${cluster.windowDays} วัน'),
+              _Stat(label: 'ใน 7 วัน', value: '${cluster.windowDays} วัน'),
             ],
           ),
           const SizedBox(height: 16),
+          // Key-value rows with hairline dividers
           _Kv(label: 'พื้นที่', value: cluster.provinceTh ?? '—'),
           _Kv(label: 'ผู้ใช้กระทบ', value: '~ $affected ราย'),
           const _Kv(label: 'ความมั่นใจเฉลี่ย', value: '89%', last: true),
           const SizedBox(height: 16),
           const Text(
             'ตัวอย่างที่จะส่งให้ผู้ใช้',
-            style: TextStyle(fontWeight: FontWeight.bold),
+            style: TextStyle(
+              fontWeight: FontWeight.w500,
+              color: AppColors.textPrimary,
+            ),
           ),
           const SizedBox(height: 8),
+          // Green preview card — primaryDark bg + white text
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
@@ -153,8 +174,11 @@ class _Body extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.notifications_active,
-                    color: Colors.white, size: 22,),
+                const Icon(
+                  Icons.notifications_active,
+                  color: Colors.white,
+                  size: 22,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -164,7 +188,7 @@ class _Body extends StatelessWidget {
                         'เตือน${cluster.conditionNameTh}ระบาด',
                         style: const TextStyle(
                           color: Colors.white,
-                          fontWeight: FontWeight.bold,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -183,6 +207,7 @@ class _Body extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 20),
+          // Bottom row: ghost OutlinedButton + error ElevatedButton
           Row(
             children: [
               Expanded(
@@ -225,20 +250,25 @@ class _Stat extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(
-          color: AppColors.background,
+          color: AppColors.surfaceMuted,
           borderRadius: BorderRadius.circular(10),
         ),
         child: Column(
           children: [
-            Text(label,
-                style: TextStyle(fontSize: 11, color: Colors.grey[700]),),
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 11,
+                color: AppColors.textSecondary,
+              ),
+            ),
             const SizedBox(height: 4),
             Text(
               value,
               style: TextStyle(
                 fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: color ?? Colors.black87,
+                fontWeight: FontWeight.w600,
+                color: color ?? AppColors.textPrimary,
               ),
             ),
           ],
@@ -261,13 +291,21 @@ class _Kv extends StatelessWidget {
       decoration: BoxDecoration(
         border: last
             ? null
-            : const Border(bottom: BorderSide(color: Colors.black12)),
+            : const Border(
+                bottom: BorderSide(color: AppColors.border),
+              ),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: TextStyle(color: Colors.grey[700])),
-          Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
+          Text(
+            label,
+            style: const TextStyle(color: AppColors.textSecondary),
+          ),
+          Text(
+            value,
+            style: const TextStyle(fontWeight: FontWeight.w500),
+          ),
         ],
       ),
     );

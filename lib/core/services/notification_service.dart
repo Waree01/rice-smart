@@ -24,14 +24,6 @@ class NotificationService {
     _logger.i('NotificationService stub initialized');
   }
 
-  Future<void> subscribeToWeatherAlerts(String province) async {
-    if (!_initialized) {
-      _logger.w('NotificationService not initialized — skipping subscribe');
-      return;
-    }
-    // await FirebaseMessaging.instance.subscribeToTopic('weather_$province');
-  }
-
   Future<void> subscribeToDiseaseAlerts() async {
     if (!_initialized) {
       _logger.w('NotificationService not initialized — skipping subscribe');

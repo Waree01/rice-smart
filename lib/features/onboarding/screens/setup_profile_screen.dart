@@ -72,32 +72,45 @@ class _SetupProfileScreenState extends ConsumerState<SetupProfileScreen> {
       ),
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SizedBox(height: 8),
+              const SizedBox(height: 16),
+              // Avatar tile — round with tealFill background and tealInk icon.
               Center(
-                child: CircleAvatar(
-                  radius: 38,
-                  backgroundColor: AppColors.info.withValues(alpha: 0.12),
+                child: Container(
+                  width: 76,
+                  height: 76,
+                  decoration: const BoxDecoration(
+                    color: AppColors.tealFill,
+                    shape: BoxShape.circle,
+                  ),
                   child: const Icon(
                     Icons.person_outline,
                     size: 40,
-                    color: Color(0xFF0F6E56),
+                    color: AppColors.tealInk,
                   ),
                 ),
               ),
-              const SizedBox(height: 16),
-              Text(
+              const SizedBox(height: 14),
+              const Text(
                 'ตั้งชื่อที่จะแสดงในแอป\nเปลี่ยนภายหลังได้',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.grey[700], height: 1.5),
+                style: TextStyle(
+                  color: AppColors.textMuted,
+                  height: 1.5,
+                  fontSize: 13,
+                ),
               ),
               const SizedBox(height: 28),
               const Text(
                 'ชื่อผู้ใช้งาน',
-                style: TextStyle(fontWeight: FontWeight.w600),
+                style: TextStyle(
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textSecondary,
+                  fontSize: 13,
+                ),
               ),
               const SizedBox(height: 6),
               TextField(
@@ -105,13 +118,18 @@ class _SetupProfileScreenState extends ConsumerState<SetupProfileScreen> {
                 textInputAction: TextInputAction.next,
                 decoration: const InputDecoration(
                   hintText: 'เช่น ลุงสมชาย ชาวนา',
-                  border: OutlineInputBorder(),
+                  prefixIcon:
+                      Icon(Icons.person_outline, color: AppColors.primary),
                 ),
               ),
               const SizedBox(height: 16),
               const Text(
                 'จังหวัด (ไม่บังคับ)',
-                style: TextStyle(fontWeight: FontWeight.w600),
+                style: TextStyle(
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textSecondary,
+                  fontSize: 13,
+                ),
               ),
               const SizedBox(height: 6),
               TextField(
@@ -124,28 +142,25 @@ class _SetupProfileScreenState extends ConsumerState<SetupProfileScreen> {
                     Icons.location_on_outlined,
                     color: AppColors.primary,
                   ),
-                  border: OutlineInputBorder(),
                 ),
               ),
               const Spacer(),
-              ElevatedButton.icon(
-                onPressed: _saving ? null : _finish,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size.fromHeight(50),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: _saving ? null : _finish,
+                  icon: _saving
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.check),
+                  label: const Text('เริ่มใช้งาน'),
                 ),
-                icon: _saving
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Icon(Icons.check),
-                label: const Text('เริ่มใช้งาน'),
               ),
             ],
           ),

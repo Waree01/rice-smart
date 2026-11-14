@@ -138,6 +138,7 @@ class _LabelingBody extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Image / dark placeholder
             ClipRRect(
               borderRadius: BorderRadius.circular(12),
               child: hasImage
@@ -149,6 +150,7 @@ class _LabelingBody extends StatelessWidget {
                     )
                   : Container(
                       height: 200,
+                      width: double.infinity,
                       color: const Color(0xFF173404),
                       alignment: Alignment.center,
                       child: Icon(
@@ -159,6 +161,7 @@ class _LabelingBody extends StatelessWidget {
                     ),
             ),
             const SizedBox(height: 16),
+            // AI guess line
             RichText(
               text: TextSpan(
                 style: DefaultTextStyle.of(context).style,
@@ -168,17 +171,21 @@ class _LabelingBody extends StatelessWidget {
                     text:
                         '${sample.aiGuessTh} (${(sample.confidence * 100).round()}%)',
                     style: const TextStyle(
-                      color: AppColors.error,
-                      fontWeight: FontWeight.bold,
+                      color: AppColors.redInk,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 16),
+            // Label section header
             const Text(
               'ป้ายที่ถูกต้อง',
-              style: TextStyle(fontWeight: FontWeight.bold),
+              style: TextStyle(
+                fontWeight: FontWeight.w500,
+                color: AppColors.textPrimary,
+              ),
             ),
             const SizedBox(height: 8),
             Wrap(
@@ -206,10 +213,6 @@ class _LabelingBody extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                    ),
                     onPressed: selected == null ? null : onConfirm,
                     icon: const Icon(Icons.check),
                     label: const Text('ยืนยัน'),
@@ -241,17 +244,17 @@ class _LabelChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
         decoration: BoxDecoration(
-          color: selected ? AppColors.primary : Colors.transparent,
+          color: selected ? AppColors.primary : AppColors.surface,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: selected ? AppColors.primary : Colors.grey.shade400,
+            color: selected ? AppColors.primary : AppColors.borderStrong,
           ),
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: selected ? Colors.white : Colors.grey[800],
-            fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
+            color: selected ? Colors.white : AppColors.textPrimary,
+            fontWeight: selected ? FontWeight.w500 : FontWeight.normal,
           ),
         ),
       ),
@@ -281,7 +284,7 @@ class _Done extends StatelessWidget {
             const SizedBox(height: 8),
             const Text(
               'ข้อมูลที่ติดป้ายจะใช้ฝึกโมเดลรุ่นถัดไป',
-              style: TextStyle(color: Colors.grey),
+              style: TextStyle(color: AppColors.textMuted),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 24),

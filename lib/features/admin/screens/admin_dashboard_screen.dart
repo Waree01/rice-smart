@@ -21,12 +21,14 @@ class AdminDashboardScreen extends ConsumerWidget {
     final stats = ref.watch(reviewStatsProvider);
     final users = ref.watch(usersProvider);
     final clusters = ref.watch(outbreakClustersProvider);
+    final dataset = ref.watch(trainingSamplesProvider);
 
     final pending = stats.valueOrNull?.pending ?? 0;
     final labeledToday = stats.valueOrNull?.labeledToday ?? 0;
     final accuracy = stats.valueOrNull?.modelAccuracy;
     final userCount = users.valueOrNull?.length ?? 0;
     final outbreakCount = clusters.valueOrNull?.length ?? 0;
+    final datasetCount = dataset.valueOrNull?.length ?? 0;
 
     return Scaffold(
       appBar: AppBar(
@@ -68,7 +70,7 @@ class AdminDashboardScreen extends ConsumerWidget {
                     _MetricCard(
                       label: 'ผู้ใช้ทั้งหมด',
                       value: '$userCount',
-                      color: Colors.black87,
+                      color: AppColors.textPrimary,
                     ),
                     _MetricCard(
                       label: 'ความแม่นโมเดล',
@@ -82,7 +84,11 @@ class AdminDashboardScreen extends ConsumerWidget {
                 const SizedBox(height: 20),
                 const Text(
                   'เมนูจัดการ',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w500,
+                    fontSize: 15,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 _MenuRow(
@@ -91,7 +97,8 @@ class AdminDashboardScreen extends ConsumerWidget {
                   title: 'คิวรอตรวจสอบ',
                   subtitle: 'ภาพที่ AI ไม่มั่นใจ',
                   badge: pending > 0 ? '$pending' : null,
-                  badgeColor: AppColors.adminAmber,
+                  badgeFill: AppColors.amberFill,
+                  badgeInk: AppColors.amberInk,
                   onTap: () => context.go('/admin/review'),
                 ),
                 _MenuRow(
@@ -102,12 +109,23 @@ class AdminDashboardScreen extends ConsumerWidget {
                   onTap: () => context.go('/admin/labeling'),
                 ),
                 _MenuRow(
+                  icon: Icons.dataset_outlined,
+                  iconColor: AppColors.adminTeal,
+                  title: 'ชุดข้อมูลเทรน',
+                  subtitle: 'เพิ่ม / แก้ไข / ลบ ข้อมูลฝึกโมเดล',
+                  badge: datasetCount > 0 ? '$datasetCount' : null,
+                  badgeFill: AppColors.tealFill,
+                  badgeInk: AppColors.tealInk,
+                  onTap: () => context.go('/admin/dataset'),
+                ),
+                _MenuRow(
                   icon: Icons.map_outlined,
                   iconColor: AppColors.error,
                   title: 'แผนที่เฝ้าระวัง',
                   subtitle: 'จุดที่ AI เจอ + วงรัศมี',
                   badge: outbreakCount > 0 ? '$outbreakCount ระบาด' : null,
-                  badgeColor: AppColors.error,
+                  badgeFill: AppColors.redFill,
+                  badgeInk: AppColors.redInk,
                   onTap: () => context.go('/admin/map'),
                 ),
                 _MenuRow(
@@ -139,9 +157,8 @@ class _MetricCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.black12),
+        color: AppColors.surfaceMuted,
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -149,14 +166,15 @@ class _MetricCard extends StatelessWidget {
         children: [
           Text(
             label,
-            style: TextStyle(fontSize: 12, color: Colors.grey[700]),
+            style:
+                const TextStyle(fontSize: 12, color: AppColors.textSecondary),
           ),
           const SizedBox(height: 6),
           Text(
             value,
             style: TextStyle(
               fontSize: 26,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w600,
               color: color,
             ),
           ),
@@ -172,7 +190,8 @@ class _MenuRow extends StatelessWidget {
   final String title;
   final String subtitle;
   final String? badge;
-  final Color? badgeColor;
+  final Color? badgeFill;
+  final Color? badgeInk;
   final VoidCallback onTap;
 
   const _MenuRow({
@@ -182,7 +201,8 @@ class _MenuRow extends StatelessWidget {
     required this.subtitle,
     required this.onTap,
     this.badge,
-    this.badgeColor,
+    this.badgeFill,
+    this.badgeInk,
   });
 
   @override
@@ -191,27 +211,32 @@ class _MenuRow extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: 5),
       child: ListTile(
         leading: Icon(icon, color: iconColor),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-        subtitle: Text(subtitle),
+        title: Text(
+          title,
+          style: const TextStyle(fontWeight: FontWeight.w500),
+        ),
+        subtitle: Text(
+          subtitle,
+          style: const TextStyle(color: AppColors.textMuted),
+        ),
         trailing: badge != null
             ? Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color:
-                      (badgeColor ?? AppColors.primary).withValues(alpha: 0.15),
+                  color: badgeFill ?? AppColors.greenFill,
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
                   badge!,
                   style: TextStyle(
-                    color: badgeColor ?? AppColors.primary,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 12,
+                    color: badgeInk ?? AppColors.greenInk,
+                    fontWeight: FontWeight.w500,
+                    fontSize: 11,
                   ),
                 ),
               )
-            : const Icon(Icons.chevron_right, color: Colors.grey),
+            : const Icon(Icons.chevron_right, color: AppColors.textMuted),
         onTap: onTap,
       ),
     );

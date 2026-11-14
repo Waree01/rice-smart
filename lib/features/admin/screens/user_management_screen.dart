@@ -56,8 +56,10 @@ class UserManagementScreen extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              title: Text(user.name,
-                  style: const TextStyle(fontWeight: FontWeight.bold),),
+              title: Text(
+                user.name,
+                style: const TextStyle(fontWeight: FontWeight.w500),
+              ),
               subtitle: Text('${user.roleLabelTh} · ${user.statusLabelTh}'),
             ),
             const Divider(height: 1),
@@ -132,7 +134,8 @@ class UserManagementScreen extends ConsumerWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 itemCount: list.length,
-                separatorBuilder: (_, __) => const Divider(height: 1),
+                separatorBuilder: (_, __) =>
+                    const Divider(height: 1, color: AppColors.border),
                 itemBuilder: (_, i) => _UserTile(
                   user: list[i],
                   onTap: () => _editUser(context, ref, list[i]),
@@ -169,12 +172,39 @@ class _UserTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final suspended = user.status == UserStatus.suspended;
     final isAdmin = user.role == UserRole.admin;
-    final badgeColor = suspended
-        ? AppColors.error
-        : isAdmin
-            ? AppColors.adminBlue
-            : AppColors.primary;
-    final badgeText = suspended ? 'ระงับ' : user.roleLabelTh;
+
+    // Avatar fill/ink by role
+    final Color avatarFill;
+    final Color avatarInk;
+    if (suspended) {
+      avatarFill = AppColors.redFill;
+      avatarInk = AppColors.redInk;
+    } else if (isAdmin) {
+      avatarFill = AppColors.blueFill;
+      avatarInk = AppColors.blueInk;
+    } else {
+      avatarFill = AppColors.greenFill;
+      avatarInk = AppColors.greenInk;
+    }
+
+    // Badge fill/ink by role
+    final Color badgeFill;
+    final Color badgeInk;
+    final String badgeText;
+    if (suspended) {
+      badgeFill = AppColors.redFill;
+      badgeInk = AppColors.redInk;
+      badgeText = 'ระงับ';
+    } else if (isAdmin) {
+      badgeFill = AppColors.blueFill;
+      badgeInk = AppColors.blueInk;
+      badgeText = user.roleLabelTh;
+    } else {
+      badgeFill = AppColors.greenFill;
+      badgeInk = AppColors.greenInk;
+      badgeText = user.roleLabelTh;
+    }
+
     final subtitle = suspended
         ? 'ถูกระงับ'
         : isAdmin && user.labelCount > 0
@@ -184,31 +214,36 @@ class _UserTile extends StatelessWidget {
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(vertical: 4),
       leading: CircleAvatar(
-        backgroundColor: badgeColor.withValues(alpha: 0.15),
+        backgroundColor: avatarFill,
         child: Text(
           _initials(user.name),
           style: TextStyle(
-            color: badgeColor,
-            fontWeight: FontWeight.bold,
+            color: avatarInk,
+            fontWeight: FontWeight.w500,
             fontSize: 13,
           ),
         ),
       ),
-      title:
-          Text(user.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-      subtitle: Text(subtitle),
+      title: Text(
+        user.name,
+        style: const TextStyle(fontWeight: FontWeight.w500),
+      ),
+      subtitle: Text(
+        subtitle,
+        style: const TextStyle(color: AppColors.textMuted),
+      ),
       trailing: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         decoration: BoxDecoration(
-          color: badgeColor.withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(6),
+          color: badgeFill,
+          borderRadius: BorderRadius.circular(20),
         ),
         child: Text(
           badgeText,
           style: TextStyle(
-            color: badgeColor,
+            color: badgeInk,
             fontSize: 11,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w500,
           ),
         ),
       ),

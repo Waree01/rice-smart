@@ -121,16 +121,22 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        backgroundColor: AppColors.chatHeader,
+        foregroundColor: Colors.white,
+        centerTitle: false,
+        elevation: 0,
+        scrolledUnderElevation: 0,
         title: Row(
           children: [
             const CircleAvatar(
-              backgroundColor: AppColors.primary,
+              backgroundColor: Colors.white24,
               radius: 16,
               child: Text(
                 'พ',
                 style: TextStyle(
                   color: Colors.white,
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14,
                 ),
               ),
             ),
@@ -144,7 +150,11 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
                 ),
                 Text(
                   'ผู้ช่วยชาวนาอัจฉริยะ',
-                  style: TextStyle(fontSize: 11, color: Colors.grey),
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: Colors.white70,
+                    fontWeight: FontWeight.w400,
+                  ),
                 ),
               ],
             ),
@@ -157,7 +167,7 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
                   child: Icon(
                     Icons.auto_stories,
                     size: 16,
-                    color: AppColors.primary,
+                    color: Colors.white70,
                   ),
                 ),
               ),
@@ -167,6 +177,12 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
           ],
         ),
         actions: [
+          // Microphone toggle — kept as a visible action per spec
+          IconButton(
+            tooltip: _listening ? 'หยุดฟัง' : 'พูดคำถามของคุณ',
+            icon: Icon(_listening ? Icons.mic : Icons.mic_none),
+            onPressed: _toggleMic,
+          ),
           IconButton(
             tooltip: autoSpeak ? 'ปิดเสียงพัสดี' : 'ให้พัสดีพูด',
             icon: Icon(autoSpeak ? Icons.volume_up : Icons.volume_off),
@@ -242,7 +258,7 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
               padding: EdgeInsets.symmetric(horizontal: 24),
               child: Text(
                 'พัสดีใช้ LLM แต่ละตัวต่างกัน เพื่อเปรียบเทียบคุณภาพคำตอบ',
-                style: TextStyle(color: Colors.grey),
+                style: TextStyle(color: AppColors.textMuted),
               ),
             ),
             const Divider(),
@@ -282,16 +298,17 @@ class _ProviderPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: AppColors.primary.withValues(alpha: 0.12),
+        color: Colors.white.withValues(alpha: 0.18),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Text(
         display,
         style: const TextStyle(
-          color: AppColors.primary,
+          color: Colors.white,
           fontSize: 12,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w500,
         ),
+        overflow: TextOverflow.ellipsis,
       ),
     );
   }
@@ -312,46 +329,62 @@ class _InputBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 8),
-        ],
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.border)),
       ),
       child: Row(
         children: [
-          IconButton(
-            tooltip: listening ? 'หยุดฟัง' : 'พูดคำถามของคุณ',
-            onPressed: onMic,
-            icon: Icon(
-              listening ? Icons.mic : Icons.mic_none,
-              color: listening ? AppColors.error : AppColors.primary,
-            ),
-          ),
           Expanded(
             child: TextField(
               controller: controller,
               minLines: 1,
               maxLines: 4,
               textInputAction: TextInputAction.send,
+              style: const TextStyle(
+                fontSize: 14,
+                color: AppColors.textPrimary,
+              ),
               decoration: InputDecoration(
-                hintText: listening ? 'กำลังฟัง...' : 'ถามพัสดีได้เลยครับ...',
-                border: const OutlineInputBorder(
-                  borderRadius: BorderRadius.all(Radius.circular(24)),
+                hintText: listening ? 'กำลังฟัง...' : 'พิมพ์ข้อความ…',
+                hintStyle: const TextStyle(
+                  color: AppColors.textMuted,
+                  fontSize: 14,
                 ),
+                filled: true,
+                fillColor: AppColors.background,
                 contentPadding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(24),
+                  borderSide: const BorderSide(color: AppColors.border),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(24),
+                  borderSide: const BorderSide(color: AppColors.border),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(24),
+                  borderSide:
+                      const BorderSide(color: AppColors.primary, width: 1.6),
+                ),
               ),
               onSubmitted: (_) => onSend(),
             ),
           ),
-          const SizedBox(width: 4),
-          CircleAvatar(
-            backgroundColor: AppColors.primary,
-            child: IconButton(
-              icon: const Icon(Icons.send, color: Colors.white),
-              onPressed: onSend,
+          const SizedBox(width: 8),
+          // Circular send button — primary bg, white icon
+          Material(
+            color: AppColors.primary,
+            shape: const CircleBorder(),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onSend,
+              child: const Padding(
+                padding: EdgeInsets.all(12),
+                child: Icon(Icons.send, color: Colors.white, size: 20),
+              ),
             ),
           ),
         ],
@@ -376,7 +409,12 @@ class _SuggestedPrompts extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('คำถามยอดนิยม', style: Theme.of(context).textTheme.labelMedium),
+          Text(
+            'คำถามยอดนิยม',
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+          ),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,

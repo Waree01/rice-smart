@@ -82,22 +82,23 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 28),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 28),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SizedBox(height: 12),
+              // Logo tile — rounded square, flat, no elevation.
               Center(
                 child: Container(
-                  width: 84,
-                  height: 84,
+                  width: 76,
+                  height: 76,
                   decoration: BoxDecoration(
-                    color: AppColors.adminPrimary.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(24),
+                    color: AppColors.greenFill,
+                    borderRadius: BorderRadius.circular(20),
                   ),
                   child: const Icon(
                     Icons.admin_panel_settings,
-                    size: 44,
+                    size: 40,
                     color: AppColors.adminPrimary,
                   ),
                 ),
@@ -106,18 +107,30 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
               const Text(
                 'สำหรับเจ้าหน้าที่ / แอดมิน',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
               ),
               const SizedBox(height: 6),
-              Text(
+              const Text(
                 'กรอกรหัสแอดมินเพื่อเข้าสู่ระบบควบคุมคุณภาพ\nติดป้ายข้อมูล และแผนที่การระบาด',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.grey[700], height: 1.5),
+                style: TextStyle(
+                  color: AppColors.textSecondary,
+                  height: 1.5,
+                  fontSize: 14,
+                ),
               ),
               const SizedBox(height: 28),
               const Text(
                 'รหัสแอดมิน',
-                style: TextStyle(fontWeight: FontWeight.w600),
+                style: TextStyle(
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textSecondary,
+                  fontSize: 13,
+                ),
               ),
               const SizedBox(height: 6),
               TextField(
@@ -132,34 +145,26 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
                   hintText: 'กรอกรหัสแอดมิน',
                   prefixIcon: const Icon(
                     Icons.vpn_key_outlined,
-                    color: AppColors.adminPrimary,
+                    color: AppColors.primary,
                   ),
                   suffixIcon: IconButton(
                     icon: Icon(
                       _obscure ? Icons.visibility_off : Icons.visibility,
-                      color: Colors.grey,
+                      color: AppColors.textMuted,
                     ),
                     onPressed: () => setState(() => _obscure = !_obscure),
                   ),
-                  filled: true,
-                  fillColor: Colors.white,
                   errorText: _error,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
                 ),
               ),
               const SizedBox(height: 22),
               SizedBox(
-                height: 50,
+                width: double.infinity,
                 child: ElevatedButton.icon(
                   onPressed: _submitting ? null : _login,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.adminPrimary,
                     foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
                   ),
                   icon: _submitting
                       ? const SizedBox(
@@ -173,22 +178,25 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
                       : const Icon(Icons.login),
                   label: Text(
                     _submitting ? 'กำลังตรวจสอบ...' : 'เข้าสู่ระบบแอดมิน',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
                   ),
                 ),
               ),
               const SizedBox(height: 14),
-              Row(
+              const Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.lock_outline, size: 14, color: Colors.grey[500]),
-                  const SizedBox(width: 6),
+                  Icon(
+                    Icons.lock_outline,
+                    size: 14,
+                    color: AppColors.textMuted,
+                  ),
+                  SizedBox(width: 6),
                   Text(
                     'เฉพาะเจ้าหน้าที่ที่ได้รับอนุญาตเท่านั้น',
-                    style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                    style: TextStyle(
+                      color: AppColors.textMuted,
+                      fontSize: 12,
+                    ),
                   ),
                 ],
               ),

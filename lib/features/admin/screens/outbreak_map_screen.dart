@@ -44,14 +44,17 @@ class OutbreakMapScreen extends ConsumerWidget {
               const _Legend(),
               const SizedBox(height: 16),
               if (hot.isEmpty)
-                Card(
-                  color: AppColors.success.withValues(alpha: 0.08),
-                  child: const ListTile(
-                    leading:
-                        Icon(Icons.verified_outlined, color: AppColors.success),
+                const Card(
+                  color: AppColors.greenFill,
+                  child: ListTile(
+                    leading: Icon(
+                      Icons.verified_outlined,
+                      color: AppColors.greenInk,
+                    ),
                     title: Text('ยังไม่พบการระบาดเกินเกณฑ์'),
                     subtitle: Text(
-                        'ระบบจะรวมจุดที่ AI ยืนยันโรคเดียวกันโดยอัตโนมัติ',),
+                      'ระบบจะรวมจุดที่ AI ยืนยันโรคเดียวกันโดยอัตโนมัติ',
+                    ),
                   ),
                 )
               else
@@ -96,7 +99,7 @@ class _MapView extends StatelessWidget {
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 11,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                   ),
@@ -175,7 +178,7 @@ class _MapPainter extends CustomPainter {
     final paint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5
-      ..color = const Color(0xFFA32D2D);
+      ..color = AppColors.error;
     const dashes = 40;
     for (var i = 0; i < dashes; i++) {
       if (i.isOdd) continue;
@@ -230,7 +233,10 @@ class _Dot extends StatelessWidget {
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
         const SizedBox(width: 6),
-        Text(label, style: TextStyle(color: Colors.grey[700], fontSize: 12)),
+        Text(
+          label,
+          style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+        ),
       ],
     );
   }
@@ -244,21 +250,25 @@ class _OutbreakAlertCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: AppColors.error.withValues(alpha: 0.06),
+      color: AppColors.redFill,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: AppColors.error.withValues(alpha: 0.3)),
+        side: const BorderSide(color: AppColors.redBorder),
       ),
       child: ListTile(
-        leading: const Icon(Icons.warning_amber, color: AppColors.error),
+        leading: const Icon(Icons.warning_amber, color: AppColors.redInk),
         title: Text(
           '${cluster.conditionNameTh} · ${cluster.provinceTh ?? 'พื้นที่เฝ้าระวัง'}',
-          style: const TextStyle(fontWeight: FontWeight.bold),
+          style: const TextStyle(
+            fontWeight: FontWeight.w500,
+            color: AppColors.redInk,
+          ),
         ),
         subtitle: Text(
           '${cluster.reportCount} จุด ใน 5 กม. · เกินเกณฑ์การระบาด',
+          style: const TextStyle(color: AppColors.redInk),
         ),
-        trailing: const Icon(Icons.chevron_right),
+        trailing: const Icon(Icons.chevron_right, color: AppColors.redInk),
         onTap: onTap,
       ),
     );

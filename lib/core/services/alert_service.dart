@@ -18,6 +18,7 @@ class AlertService {
   final Logger _logger;
   static const _uuid = Uuid();
   static const _key = 'outbreak_alerts_v1';
+  static const _readKey = 'outbreak_alerts_read_v1';
 
   /// Publish a new outbreak alert (admin action, screen 12).
   Future<OutbreakAlert> broadcast({
@@ -79,9 +80,38 @@ class AlertService {
         .any((a) => a.conditionId == conditionId && a.areaLabel == areaLabel);
   }
 
+  // ── Read / unread tracking ────────────────────────────────────────────
+  // Which alerts the farmer has already opened, so the bell can show a
+  // badge for new ones. Stored as a plain list of alert ids.
+
+  /// Ids of alerts the farmer has already seen.
+  Future<Set<String>> readIds() async {
+    final prefs = await SharedPreferences.getInstance();
+    return (prefs.getStringList(_readKey) ?? const <String>[]).toSet();
+  }
+
+  /// How many active alerts the farmer hasn't opened yet — drives the
+  /// red badge on the dashboard bell.
+  Future<int> unreadCount() async {
+    final list = await active();
+    final read = await readIds();
+    return list.where((a) => !read.contains(a.id)).length;
+  }
+
+  /// Mark every currently-active alert as read (called when the farmer
+  /// opens the notifications screen). Clears the bell badge.
+  Future<void> markAllRead() async {
+    final list = await active();
+    final read = await readIds();
+    read.addAll(list.map((a) => a.id));
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_readKey, read.toList());
+  }
+
   Future<void> clear() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_key);
+    await prefs.remove(_readKey);
   }
 
   Future<List<OutbreakAlert>> _loadAll() async {

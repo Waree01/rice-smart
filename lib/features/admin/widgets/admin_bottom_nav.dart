@@ -25,8 +25,10 @@ class AdminBottomNav extends StatelessWidget {
     return BottomNavigationBar(
       currentIndex: current,
       type: BottomNavigationBarType.fixed,
+      elevation: 0,
+      backgroundColor: AppColors.surface,
       selectedItemColor: AppColors.adminPrimary,
-      unselectedItemColor: Colors.grey,
+      unselectedItemColor: AppColors.textMuted,
       showSelectedLabels: false,
       showUnselectedLabels: false,
       onTap: (i) {

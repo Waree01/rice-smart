@@ -44,7 +44,7 @@ class ReviewQueueScreen extends ConsumerWidget {
                   alignment: Alignment.centerLeft,
                   child: Text(
                     'ภาพจากผู้ใช้ที่ AI ไม่มั่นใจ (${samples.length})',
-                    style: TextStyle(color: Colors.grey[700]),
+                    style: const TextStyle(color: AppColors.textSecondary),
                   ),
                 ),
               ),
@@ -52,7 +52,8 @@ class ReviewQueueScreen extends ConsumerWidget {
                 child: ListView.separated(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   itemCount: samples.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  separatorBuilder: (_, __) =>
+                      const Divider(height: 1, color: AppColors.border),
                   itemBuilder: (_, i) => _QueueTile(sample: samples[i]),
                 ),
               ),
@@ -62,11 +63,6 @@ class ReviewQueueScreen extends ConsumerWidget {
                   child: SizedBox(
                     width: double.infinity,
                     child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
-                        minimumSize: const Size.fromHeight(48),
-                      ),
                       onPressed: () => context.go('/admin/labeling'),
                       icon: const Icon(Icons.arrow_forward),
                       label: const Text('เริ่มตรวจสอบ'),
@@ -89,28 +85,48 @@ class _QueueTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isPest = sample.isPest;
-    final tint = isPest ? AppColors.warning : AppColors.error;
+    // icon fill/ink based on sample type
+    final Color thumbFill;
+    final Color thumbInk;
+    final IconData thumbIcon;
+    if (sample.isPest) {
+      thumbFill = AppColors.amberFill;
+      thumbInk = AppColors.amberInk;
+      thumbIcon = Icons.bug_report;
+    } else {
+      thumbFill = AppColors.greenFill;
+      thumbInk = AppColors.greenInk;
+      thumbIcon = Icons.local_florist;
+    }
+
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(vertical: 4),
-      leading: _Thumb(sample: sample, tint: tint),
+      leading: _Thumb(
+        sample: sample,
+        fill: thumbFill,
+        ink: thumbInk,
+        icon: thumbIcon,
+      ),
       title: Text(
         '${sample.aiGuessTh}?',
-        style: const TextStyle(fontWeight: FontWeight.w600),
+        style: const TextStyle(fontWeight: FontWeight.w500),
       ),
-      subtitle: Text('มั่นใจ ${(sample.confidence * 100).round()}%'),
+      subtitle: Text(
+        'มั่นใจ ${(sample.confidence * 100).round()}%',
+        style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+      ),
       trailing: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         decoration: BoxDecoration(
-          color: AppColors.adminAmber.withValues(alpha: 0.15),
+          color: AppColors.amberFill,
           borderRadius: BorderRadius.circular(6),
         ),
         child: const Text(
           'รอตรวจ',
           style: TextStyle(
-            color: AppColors.adminAmber,
+            color: AppColors.amberInk,
             fontSize: 11,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w500,
           ),
         ),
       ),
@@ -120,8 +136,15 @@ class _QueueTile extends StatelessWidget {
 
 class _Thumb extends StatelessWidget {
   final ReviewSample sample;
-  final Color tint;
-  const _Thumb({required this.sample, required this.tint});
+  final Color fill;
+  final Color ink;
+  final IconData icon;
+  const _Thumb({
+    required this.sample,
+    required this.fill,
+    required this.ink,
+    required this.icon,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -141,14 +164,10 @@ class _Thumb extends StatelessWidget {
       width: 40,
       height: 40,
       decoration: BoxDecoration(
-        color: tint.withValues(alpha: 0.12),
+        color: fill,
         borderRadius: BorderRadius.circular(8),
       ),
-      child: Icon(
-        sample.isPest ? Icons.bug_report : Icons.local_florist,
-        color: tint,
-        size: 20,
-      ),
+      child: Icon(icon, color: ink, size: 20),
     );
   }
 }
@@ -163,12 +182,16 @@ class _EmptyQueue extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.inbox_outlined, size: 64, color: Colors.grey),
+            Icon(
+              Icons.inbox_outlined,
+              size: 64,
+              color: AppColors.textMuted,
+            ),
             SizedBox(height: 12),
             Text(
               'ไม่มีภาพรอตรวจสอบ\nAI มั่นใจกับทุกภาพล่าสุดแล้ว',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey),
+              style: TextStyle(color: AppColors.textMuted),
             ),
           ],
         ),

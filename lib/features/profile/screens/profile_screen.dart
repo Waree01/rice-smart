@@ -5,208 +5,504 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../models/farmer_profile.dart';
 import '../providers/profile_providers.dart';
+import 'edit_profile_screen.dart';
 
-/// Profile setup + edit screen.
+/// Profile overview screen.
 ///
-/// This is the source of truth for Pasadee's personalization context —
-/// values entered here flow into the chat system prompt so Pasadee's
-/// answers reflect the farmer's location, plot size, and preferred
-/// language.
-class ProfileScreen extends ConsumerStatefulWidget {
+/// Read-only summary of the farmer: identity, farm stats, contact details,
+/// settings shortcuts, and activity. The edit pencil (and the header itself)
+/// opens [EditProfileScreen], which owns the actual form and Pasadee
+/// personalization fields.
+class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
-  @override
-  ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
-}
-
-class _ProfileScreenState extends ConsumerState<ProfileScreen> {
-  final _formKey = GlobalKey<FormState>();
-  late TextEditingController _nameCtrl;
-  late TextEditingController _provinceCtrl;
-  late TextEditingController _sizeCtrl;
-  String _language = 'th';
-
-  @override
-  void initState() {
-    super.initState();
-    final profile = ref.read(profileControllerProvider);
-    _nameCtrl = TextEditingController(text: profile?.name ?? '');
-    _provinceCtrl = TextEditingController(text: profile?.provinceTh ?? '');
-    _sizeCtrl =
-        TextEditingController(text: profile?.farmSizeRai?.toString() ?? '');
-    _language = profile?.language ?? 'th';
-  }
-
-  @override
-  void dispose() {
-    _nameCtrl.dispose();
-    _provinceCtrl.dispose();
-    _sizeCtrl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
-    final size = double.tryParse(_sizeCtrl.text.trim());
-    await ref.read(profileControllerProvider.notifier).update(
-          name: _nameCtrl.text.trim(),
-          provinceTh: _provinceCtrl.text.trim().isEmpty
-              ? null
-              : _provinceCtrl.text.trim(),
-          farmSizeRai: size,
-          language: _language,
-        );
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('บันทึกข้อมูลเรียบร้อยครับ')),
+  Future<void> _openEdit(BuildContext context) {
+    return Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const EditProfileScreen()),
     );
-    if (context.canPop()) context.pop();
+  }
+
+  Future<void> _confirmLogout(BuildContext context, WidgetRef ref) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('ออกจากระบบ'),
+        content: const Text('ต้องการออกจากระบบใช่ไหมครับ?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('ยกเลิก'),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('ออกจากระบบ'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    context.go('/onboarding');
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(profileControllerProvider);
 
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('ข้อมูลชาวนา'),
-        backgroundColor: AppColors.primary,
+        title: const Text('โปรไฟล์ของฉัน'),
+        backgroundColor: AppColors.primaryDark,
         foregroundColor: Colors.white,
         actions: [
-          if (profile != null)
-            IconButton(
-              tooltip: 'ล้างข้อมูล',
-              icon: const Icon(Icons.delete_outline),
-              onPressed: () async {
-                await ref.read(profileControllerProvider.notifier).clear();
-                if (!context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('ล้างข้อมูลแล้ว')),
-                );
-              },
-            ),
+          IconButton(
+            tooltip: 'ตั้งค่า',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => context.push('/settings'),
+          ),
         ],
       ),
       body: SafeArea(
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              _Header(profile: profile),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _nameCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'ชื่อที่เรียกคุณ *',
-                  hintText: 'เช่น ลุงสมชาย หรือ น้องนก',
-                  border: OutlineInputBorder(),
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            _ProfileCard(profile: profile, onEdit: () => _openEdit(context)),
+            const SizedBox(height: 20),
+            const _SectionLabel('ข้อมูลการติดต่อ'),
+            const SizedBox(height: 8),
+            _InfoCard(
+              rows: [
+                _InfoRow(
+                  icon: Icons.phone_outlined,
+                  label: 'เบอร์โทรศัพท์',
+                  value: '08X-XXX-XXXX',
+                  onTap: () => _openEdit(context),
                 ),
-                validator: (v) =>
-                    v == null || v.trim().isEmpty ? 'กรุณาระบุชื่อ' : null,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _provinceCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'จังหวัด',
-                  hintText: 'เช่น สุโขทัย นครสวรรค์',
-                  border: OutlineInputBorder(),
+                _InfoRow(
+                  icon: Icons.email_outlined,
+                  label: 'อีเมล',
+                  value: 'chawna@example.com',
+                  onTap: () => _openEdit(context),
+                ),
+                _InfoRow(
+                  icon: Icons.location_on_outlined,
+                  label: 'ที่อยู่',
+                  value: profile?.provinceTh == null
+                      ? 'ยังไม่ระบุ'
+                      : 'จ.${profile!.provinceTh}',
+                  onTap: () => _openEdit(context),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            const _SectionLabel('กิจกรรมของฉัน'),
+            const SizedBox(height: 8),
+            _InfoCard(
+              rows: [
+                _InfoRow(
+                  icon: Icons.history,
+                  label: 'ประวัติการวินิจฉัย',
+                  onTap: () => context.push('/history'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            const _SectionLabel('การตั้งค่า'),
+            const SizedBox(height: 8),
+            _InfoCard(
+              rows: [
+                _InfoRow(
+                  icon: Icons.language_outlined,
+                  label: 'ภาษา',
+                  value: (profile?.language ?? 'th') == 'en' ? 'English' : 'ไทย',
+                  onTap: () => context.push('/settings'),
+                ),
+                _InfoRow(
+                  icon: Icons.notifications_outlined,
+                  label: 'การแจ้งเตือน',
+                  value: 'เปิด',
+                  onTap: () => context.push('/settings'),
+                ),
+                _InfoRow(
+                  icon: Icons.lock_outline,
+                  label: 'ความเป็นส่วนตัว',
+                  onTap: () => context.push('/settings'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            const _SectionLabel('สรุปกิจกรรม'),
+            const SizedBox(height: 8),
+            const _ActivityCard(),
+            const SizedBox(height: 24),
+            OutlinedButton.icon(
+              onPressed: () => _confirmLogout(context, ref),
+              icon: const Icon(Icons.logout),
+              label: const Text('ออกจากระบบ'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.error,
+                side: const BorderSide(color: AppColors.redBorder),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
                 ),
               ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _sizeCtrl,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'ขนาดแปลงนา (ไร่)',
-                  hintText: 'เช่น 15',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'ภาษาที่ใช้คุย',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              RadioListTile<String>(
-                value: 'th',
-                // ignore: deprecated_member_use
-                groupValue: _language,
-                title: const Text('ไทย'),
-                // ignore: deprecated_member_use
-                onChanged: (v) => setState(() => _language = v ?? 'th'),
-              ),
-              RadioListTile<String>(
-                value: 'en',
-                // ignore: deprecated_member_use
-                groupValue: _language,
-                title: const Text('English'),
-                // ignore: deprecated_member_use
-                onChanged: (v) => setState(() => _language = v ?? 'th'),
-              ),
-              const SizedBox(height: 24),
-              ElevatedButton.icon(
-                onPressed: _save,
-                icon: const Icon(Icons.save),
-                label: const Text('บันทึก'),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'ข้อมูลทั้งหมดเก็บในเครื่องของคุณ พัสดีจะใช้เพื่อให้คำแนะนำที่เจาะจงกว่าเดิม ไม่ได้ส่งออกนอก',
-                style: TextStyle(color: Colors.grey[600], fontSize: 12),
-                textAlign: TextAlign.center,
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 8),
+          ],
         ),
       ),
     );
   }
 }
 
-class _Header extends StatelessWidget {
+/// Identity card: avatar (with edit badge), name + verified, role, location,
+/// membership, and the two farm-stat tiles.
+class _ProfileCard extends StatelessWidget {
   final FarmerProfile? profile;
-  const _Header({this.profile});
+  final VoidCallback onEdit;
+  const _ProfileCard({required this.profile, required this.onEdit});
 
   @override
   Widget build(BuildContext context) {
-    final isEdit = profile != null;
-    return Card(
-      color: AppColors.primaryLight.withValues(alpha: 0.1),
+    final name = (profile?.name.trim().isNotEmpty ?? false)
+        ? profile!.name
+        : 'ชาวนา';
+    final role = profile?.isAdmin == true ? 'เจ้าหน้าที่ควบคุมคุณภาพ' : 'เกษตรกร';
+    final province = profile?.provinceTh;
+    final size = profile?.farmSizeRai;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              GestureDetector(
+                onTap: onEdit,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
+                      width: 64,
+                      height: 64,
+                      decoration: const BoxDecoration(
+                        color: AppColors.greenFill,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.person,
+                          color: AppColors.primaryDark, size: 34,),
+                    ),
+                    Positioned(
+                      right: -2,
+                      bottom: -2,
+                      child: Container(
+                        width: 22,
+                        height: 22,
+                        decoration: BoxDecoration(
+                          color: AppColors.primary,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: AppColors.surface, width: 2),
+                        ),
+                        child: const Icon(Icons.edit,
+                            color: Colors.white, size: 12,),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            name,
+                            style: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        const Icon(Icons.verified,
+                            color: AppColors.primary, size: 18,),
+                      ],
+                    ),
+                    Text(
+                      role,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        const Icon(Icons.location_on_outlined,
+                            size: 14, color: AppColors.textMuted,),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            province == null ? 'ยังไม่ระบุจังหวัด' : 'จ.$province',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const Text(
+                      'สมาชิกตั้งแต่ 15 พ.ค. 2567',
+                      style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: _StatTile(
+                  icon: Icons.spa_outlined,
+                  label: 'พื้นที่เพาะปลูก (ไร่)',
+                  value: size == null ? '—' : size.toStringAsFixed(2),
+                ),
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: _StatTile(
+                  icon: Icons.grid_view_outlined,
+                  label: 'แปลงนา',
+                  value: '3 แปลง',
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatTile extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+  const _StatTile(
+      {required this.icon, required this.label, required this.value,});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.greenFill,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      child: Row(
+        children: [
+          Icon(icon, color: AppColors.greenInk, size: 22),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                      fontSize: 11, color: AppColors.textSecondary,),
+                ),
+                Text(
+                  value,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.greenInk,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SectionLabel extends StatelessWidget {
+  final String text;
+  const _SectionLabel(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: const TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w500,
+        color: AppColors.textSecondary,
+      ),
+    );
+  }
+}
+
+class _InfoCard extends StatelessWidget {
+  final List<_InfoRow> rows;
+  const _InfoCard({required this.rows});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      child: Column(
+        children: [
+          for (var i = 0; i < rows.length; i++) ...[
+            rows[i],
+            if (i != rows.length - 1)
+              const Divider(height: 1, color: AppColors.border),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _InfoRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String? value;
+  final VoidCallback? onTap;
+  const _InfoRow({
+    required this.icon,
+    required this.label,
+    this.value,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(vertical: 12),
         child: Row(
           children: [
-            const CircleAvatar(
-              radius: 28,
-              backgroundColor: AppColors.primary,
-              child: Icon(Icons.agriculture, color: Colors.white),
+            Container(
+              width: 32,
+              height: 32,
+              decoration: const BoxDecoration(
+                color: AppColors.greenFill,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, size: 17, color: AppColors.primaryDark),
             ),
             const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    isEdit ? 'แก้ไขข้อมูลชาวนา' : 'สร้างโปรไฟล์',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    isEdit
-                        ? 'แก้ข้อมูลเพื่อให้พัสดีแนะนำได้ตรงกว่าเดิม'
-                        : 'พัสดีจะรู้จักคุณมากขึ้น คำแนะนำจะเจาะจงกว่าเดิม',
-                    style: TextStyle(color: Colors.grey[700]),
-                  ),
-                ],
-              ),
+            Text(
+              label,
+              style: const TextStyle(
+                  fontSize: 14, color: AppColors.textSecondary,),
             ),
+            const Spacer(),
+            if (value != null)
+              Flexible(
+                child: Text(
+                  value!,
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(
+                      fontSize: 13, color: AppColors.textPrimary,),
+                ),
+              ),
+            const SizedBox(width: 6),
+            const Icon(Icons.chevron_right,
+                size: 20, color: AppColors.textMuted,),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Activity summary — four counters on a soft green fill.
+class _ActivityCard extends StatelessWidget {
+  const _ActivityCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.greenFill,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+      child: const Row(
+        children: [
+          _ActivityStat(
+              icon: Icons.description_outlined,
+              value: '24',
+              label: 'คำแนะนำที่ได้รับ',),
+          _ActivityStat(
+              icon: Icons.chat_bubble_outline, value: '8', label: 'สอบถาม',),
+          _ActivityStat(
+              icon: Icons.bookmark_border,
+              value: '5',
+              label: 'บทความที่บันทึก',),
+          _ActivityStat(
+              icon: Icons.thumb_up_outlined, value: '12', label: 'ถูกใจ',),
+        ],
+      ),
+    );
+  }
+}
+
+class _ActivityStat extends StatelessWidget {
+  final IconData icon;
+  final String value;
+  final String label;
+  const _ActivityStat(
+      {required this.icon, required this.value, required this.label,});
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Column(
+        children: [
+          Icon(icon, color: AppColors.greenInk, size: 22),
+          const SizedBox(height: 6),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w600,
+              color: AppColors.greenInk,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 10, color: AppColors.textSecondary),
+          ),
+        ],
       ),
     );
   }

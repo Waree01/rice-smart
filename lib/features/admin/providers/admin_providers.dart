@@ -2,11 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/alert_service.dart';
 import '../../../core/services/review_queue_service.dart';
+import '../../../core/services/training_data_service.dart';
 import '../../../core/services/user_directory_service.dart';
 import '../../../models/app_user.dart';
 import '../../../models/community_report.dart';
 import '../../../models/outbreak_alert.dart';
 import '../../../models/review_sample.dart';
+import '../../../models/training_sample.dart';
 import '../../community/providers/community_providers.dart';
 
 // ── Services ────────────────────────────────────────────────────────────
@@ -17,6 +19,9 @@ final userDirectoryServiceProvider =
     Provider<UserDirectoryService>((ref) => UserDirectoryService());
 
 final alertServiceProvider = Provider<AlertService>((ref) => AlertService());
+
+final trainingDataServiceProvider =
+    Provider<TrainingDataService>((ref) => TrainingDataService());
 
 // ── Derived state ───────────────────────────────────────────────────────
 final reviewStatsProvider = FutureProvider<ReviewStats>((ref) async {
@@ -35,6 +40,23 @@ final activeAlertsProvider = FutureProvider<List<OutbreakAlert>>((ref) async {
   return ref.watch(alertServiceProvider).active();
 });
 
+/// Number of active alerts the farmer hasn't opened — drives the red
+/// badge on the dashboard notification bell.
+final unreadAlertCountProvider = FutureProvider<int>((ref) async {
+  return ref.watch(alertServiceProvider).unreadCount();
+});
+
+/// The curated training dataset, newest first (admin dataset screen).
+final trainingSamplesProvider =
+    FutureProvider<List<TrainingSample>>((ref) async {
+  return ref.watch(trainingDataServiceProvider).all();
+});
+
+/// Example count per class id — drives the per-class balance summary.
+final trainingCountsProvider = FutureProvider<Map<String, int>>((ref) async {
+  return ref.watch(trainingDataServiceProvider).countsByLabel();
+});
+
 /// Invalidate everything the admin dashboard reads after a mutation.
 void refreshAdmin(WidgetRef ref) {
   ref.invalidate(reviewStatsProvider);
@@ -43,6 +65,8 @@ void refreshAdmin(WidgetRef ref) {
   ref.invalidate(activeAlertsProvider);
   ref.invalidate(outbreakClustersProvider);
   ref.invalidate(recentReportsProvider);
+  ref.invalidate(trainingSamplesProvider);
+  ref.invalidate(trainingCountsProvider);
 }
 
 /// One-shot demo seeding so the admin side has data on a fresh device.
@@ -51,7 +75,30 @@ final adminSeedProvider = FutureProvider<void>((ref) async {
   await ref.watch(communityReportsServiceProvider).seedDemoIfEmpty();
   await ref.watch(userDirectoryServiceProvider).seedIfEmpty();
   await ref.watch(reviewQueueServiceProvider).seedIfEmpty(_demoReviewSamples());
+  await ref.watch(trainingDataServiceProvider).seedIfEmpty(_demoTrainingSamples());
 });
+
+List<TrainingSample> _demoTrainingSamples() {
+  final now = DateTime.now();
+  TrainingSample t(String id, ReportKind kind, String labelId, int daysAgo) =>
+      TrainingSample(
+        id: id,
+        kind: kind,
+        labelId: labelId,
+        source: TrainingSource.manual,
+        createdAt: now.subtract(Duration(days: daysAgo)),
+        updatedAt: now.subtract(Duration(days: daysAgo)),
+      );
+
+  return [
+    t('tr_1', ReportKind.disease, 'rice_blast', 6),
+    t('tr_2', ReportKind.disease, 'rice_blast', 5),
+    t('tr_3', ReportKind.disease, 'brown_spot', 4),
+    t('tr_4', ReportKind.disease, 'bacterial_leaf_blight', 3),
+    t('tr_5', ReportKind.disease, 'healthy', 2),
+    t('tr_6', ReportKind.pest, 'brown_planthopper', 1),
+  ];
+}
 
 List<ReviewSample> _demoReviewSamples() {
   final now = DateTime.now();

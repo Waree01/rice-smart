@@ -26,17 +26,26 @@ class SettingsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('ตั้งค่า'),
-        backgroundColor: AppColors.primary,
+        backgroundColor: AppColors.primaryDark,
         foregroundColor: Colors.white,
       ),
       body: ListView(
         children: [
           const _SectionHeader(title: 'โปรไฟล์'),
           ListTile(
-            leading: const Icon(Icons.person_outline),
+            leading: const Icon(
+              Icons.person_outline,
+              color: AppColors.textSecondary,
+            ),
             title: const Text('ข้อมูลชาวนา'),
-            subtitle:
-                const Text('ชื่อ จังหวัด ขนาดแปลง — ใช้ปรับบริบทของพัสดี'),
+            subtitle: const Text(
+              'ชื่อ จังหวัด ขนาดแปลง — ใช้ปรับบริบทของพัสดี',
+              style: TextStyle(color: AppColors.textMuted),
+            ),
+            trailing: const Icon(
+              Icons.chevron_right,
+              color: AppColors.textMuted,
+            ),
             onTap: () => context.push('/profile'),
           ),
           const Divider(),
@@ -48,9 +57,14 @@ class SettingsScreen extends ConsumerWidget {
                 color: AppColors.adminPrimary,
               ),
               title: const Text('เข้าสู่ระบบแอดมิน'),
-              subtitle:
-                  const Text('ต้องใช้รหัสแอดมินเพื่อเปิดสิทธิ์ควบคุมคุณภาพ'),
-              trailing: const Icon(Icons.chevron_right),
+              subtitle: const Text(
+                'ต้องใช้รหัสแอดมินเพื่อเปิดสิทธิ์ควบคุมคุณภาพ',
+                style: TextStyle(color: AppColors.textMuted),
+              ),
+              trailing: const Icon(
+                Icons.chevron_right,
+                color: AppColors.textMuted,
+              ),
               onTap: () => context.push('/admin/login'),
             ),
           if (isAdmin) ...[
@@ -60,15 +74,24 @@ class SettingsScreen extends ConsumerWidget {
                 color: AppColors.adminPrimary,
               ),
               title: const Text('เปิดแดชบอร์ดแอดมิน'),
-              subtitle:
-                  const Text('คิวตรวจสอบ · ติดป้าย · แผนที่ระบาด · ผู้ใช้'),
-              trailing: const Icon(Icons.chevron_right),
+              subtitle: const Text(
+                'คิวตรวจสอบ · ติดป้าย · แผนที่ระบาด · ผู้ใช้',
+                style: TextStyle(color: AppColors.textMuted),
+              ),
+              trailing: const Icon(
+                Icons.chevron_right,
+                color: AppColors.textMuted,
+              ),
               onTap: () => context.push('/admin'),
             ),
             ListTile(
-              leading: const Icon(Icons.logout_outlined, color: Colors.red),
+              leading:
+                  const Icon(Icons.logout_outlined, color: AppColors.error),
               title: const Text('ออกจากโหมดแอดมิน'),
-              subtitle: const Text('กลับไปเป็นผู้ใช้ทั่วไป'),
+              subtitle: const Text(
+                'กลับไปเป็นผู้ใช้ทั่วไป',
+                style: TextStyle(color: AppColors.textMuted),
+              ),
               onTap: () => ref
                   .read(profileControllerProvider.notifier)
                   .update(role: 'user'),
@@ -82,7 +105,11 @@ class SettingsScreen extends ConsumerWidget {
               // ignore: deprecated_member_use
               groupValue: preferred,
               title: Text(p.displayName),
-              subtitle: Text(p.model),
+              subtitle: Text(
+                p.model,
+                style: const TextStyle(color: AppColors.textMuted),
+              ),
+              activeColor: AppColors.primary,
               // ignore: deprecated_member_use
               onChanged: (v) {
                 if (v != null) {
@@ -93,21 +120,30 @@ class SettingsScreen extends ConsumerWidget {
           const Divider(),
           const _SectionHeader(title: 'RAG Embedding Backend'),
           ListTile(
-            leading:
-                Icon(ragReady ? Icons.check_circle : Icons.pending_outlined),
+            leading: Icon(
+              ragReady ? Icons.check_circle : Icons.pending_outlined,
+              color: ragReady ? AppColors.success : AppColors.textMuted,
+            ),
             title: Text(
               ragReady
                   ? 'RAG index พร้อมใช้'
                   : 'RAG ยังไม่พร้อม (ตรวจ API key)',
             ),
-            subtitle: const Text('เปลี่ยน backend เพื่องานวิจัยเปรียบเทียบ'),
+            subtitle: const Text(
+              'เปลี่ยน backend เพื่องานวิจัยเปรียบเทียบ',
+              style: TextStyle(color: AppColors.textMuted),
+            ),
           ),
           RadioListTile<EmbeddingBackend>(
             value: EmbeddingBackend.wangchanberta,
             // ignore: deprecated_member_use
             groupValue: embedding,
             title: const Text('WangchanBERTa (Thai-native)'),
-            subtitle: const Text('ผ่าน HuggingFace Inference API'),
+            subtitle: const Text(
+              'ผ่าน HuggingFace Inference API',
+              style: TextStyle(color: AppColors.textMuted),
+            ),
+            activeColor: AppColors.primary,
             // ignore: deprecated_member_use
             onChanged: (v) {
               if (v != null) {
@@ -120,7 +156,11 @@ class SettingsScreen extends ConsumerWidget {
             // ignore: deprecated_member_use
             groupValue: embedding,
             title: const Text('OpenAI text-embedding-3-small'),
-            subtitle: const Text('Multilingual baseline'),
+            subtitle: const Text(
+              'Multilingual baseline',
+              style: TextStyle(color: AppColors.textMuted),
+            ),
+            activeColor: AppColors.primary,
             // ignore: deprecated_member_use
             onChanged: (v) {
               if (v != null) {
@@ -131,28 +171,61 @@ class SettingsScreen extends ConsumerWidget {
           const Divider(),
           const _SectionHeader(title: 'การวิจัย'),
           ListTile(
-            leading: const Icon(Icons.science_outlined),
+            leading: const Icon(
+              Icons.science_outlined,
+              color: AppColors.textSecondary,
+            ),
             title: const Text('LLM Benchmark'),
-            subtitle: const Text('วัดคุณภาพ/ความเร็วของแต่ละ provider'),
+            subtitle: const Text(
+              'วัดคุณภาพ/ความเร็วของแต่ละ provider',
+              style: TextStyle(color: AppColors.textMuted),
+            ),
+            trailing: const Icon(
+              Icons.chevron_right,
+              color: AppColors.textMuted,
+            ),
             onTap: () => context.push('/benchmark'),
           ),
           ListTile(
-            leading: const Icon(Icons.groups_outlined),
+            leading: const Icon(
+              Icons.groups_outlined,
+              color: AppColors.textSecondary,
+            ),
             title: const Text('รายงานในชุมชน'),
-            subtitle: const Text('ดูข้อมูลเฝ้าระวังการระบาด'),
+            subtitle: const Text(
+              'ดูข้อมูลเฝ้าระวังการระบาด',
+              style: TextStyle(color: AppColors.textMuted),
+            ),
+            trailing: const Icon(
+              Icons.chevron_right,
+              color: AppColors.textMuted,
+            ),
             onTap: () => context.push('/community'),
           ),
           const Divider(),
           const _SectionHeader(title: 'เกี่ยวกับ'),
           const ListTile(
-            leading: Icon(Icons.info_outline),
+            leading: Icon(Icons.info_outline, color: AppColors.textSecondary),
             title: Text(AppConstants.appName),
-            subtitle: Text('เวอร์ชัน 0.2.0 — โครงการปริญญานิพนธ์'),
+            subtitle: Text(
+              'เวอร์ชัน 0.2.0 — โครงการปริญญานิพนธ์',
+              style: TextStyle(color: AppColors.textMuted),
+            ),
           ),
           ListTile(
-            leading: const Icon(Icons.policy_outlined),
+            leading: const Icon(
+              Icons.policy_outlined,
+              color: AppColors.textSecondary,
+            ),
             title: const Text('นโยบายความปลอดภัย'),
-            subtitle: const Text('SECURITY.md'),
+            subtitle: const Text(
+              'SECURITY.md',
+              style: TextStyle(color: AppColors.textMuted),
+            ),
+            trailing: const Icon(
+              Icons.chevron_right,
+              color: AppColors.textMuted,
+            ),
             onTap: () => launchUrl(
               Uri.parse(
                 'https://github.com/nenoteerawat/rice-smart/blob/main/SECURITY.md',
@@ -161,9 +234,19 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           ListTile(
-            leading: const Icon(Icons.code_outlined),
+            leading: const Icon(
+              Icons.code_outlined,
+              color: AppColors.textSecondary,
+            ),
             title: const Text('ซอร์สโค้ด'),
-            subtitle: const Text('github.com/nenoteerawat/rice-smart'),
+            subtitle: const Text(
+              'github.com/nenoteerawat/rice-smart',
+              style: TextStyle(color: AppColors.textMuted),
+            ),
+            trailing: const Icon(
+              Icons.chevron_right,
+              color: AppColors.textMuted,
+            ),
             onTap: () => launchUrl(
               Uri.parse('https://github.com/nenoteerawat/rice-smart'),
               mode: LaunchMode.externalApplication,
@@ -172,10 +255,12 @@ class SettingsScreen extends ConsumerWidget {
           const Divider(),
           const _SectionHeader(title: 'ข้อมูลผู้ใช้'),
           ListTile(
-            leading: const Icon(Icons.logout, color: Colors.red),
+            leading: const Icon(Icons.logout, color: AppColors.error),
             title: const Text('ออกจากระบบ / กลับหน้าสมัคร'),
-            subtitle:
-                const Text('ล้างโปรไฟล์และ onboarding แล้วไปหน้าสมัครทันที'),
+            subtitle: const Text(
+              'ล้างโปรไฟล์และ onboarding แล้วไปหน้าสมัครทันที',
+              style: TextStyle(color: AppColors.textMuted),
+            ),
             onTap: () async {
               final confirmed = await showDialog<bool>(
                 context: context,
@@ -192,7 +277,7 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                     ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.red,
+                        backgroundColor: AppColors.error,
                         foregroundColor: Colors.white,
                       ),
                       onPressed: () => Navigator.pop(ctx, true),
@@ -210,9 +295,12 @@ class SettingsScreen extends ConsumerWidget {
             },
           ),
           ListTile(
-            leading: const Icon(Icons.restart_alt, color: Colors.red),
+            leading: const Icon(Icons.restart_alt, color: AppColors.error),
             title: const Text('ล้างเฉพาะ onboarding'),
-            subtitle: const Text('แอปจะแสดงหน้าสมัครอีกครั้งในการเปิดถัดไป'),
+            subtitle: const Text(
+              'แอปจะแสดงหน้าสมัครอีกครั้งในการเปิดถัดไป',
+              style: TextStyle(color: AppColors.textMuted),
+            ),
             onTap: () async {
               final prefs = await SharedPreferences.getInstance();
               await prefs.remove(AppConstants.onboardingKey);
@@ -238,8 +326,8 @@ class _SectionHeader extends StatelessWidget {
       child: Text(
         title,
         style: const TextStyle(
-          color: AppColors.primary,
-          fontWeight: FontWeight.bold,
+          color: AppColors.textSecondary,
+          fontWeight: FontWeight.w500,
           fontSize: 13,
           letterSpacing: 0.5,
         ),

@@ -7,14 +7,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../models/outbreak_alert.dart';
-import '../../../models/weather_forecast.dart';
 import '../../admin/providers/admin_providers.dart';
 import '../../profile/providers/profile_providers.dart';
-import '../../weather/providers/weather_providers.dart';
 
 /// Home dashboard (mockup screens 3 & 13) — greeting app bar, an active
-/// outbreak banner, a weather summary, and the four primary feature
-/// tiles, with a bottom navigation bar.
+/// outbreak banner, and the primary feature tiles, with a bottom
+/// navigation bar.
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
 
@@ -38,101 +36,84 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final forecast = ref.watch(weatherForecastProvider);
     final profile = ref.watch(profileControllerProvider);
     final alerts = ref.watch(activeAlertsProvider);
+    final unread = ref.watch(unreadAlertCountProvider).valueOrNull ?? 0;
     final name = profile?.name ?? 'ชาวนา';
 
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-        title: Row(
-          children: [
-            const Icon(Icons.spa, size: 22),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                'สวัสดี $name',
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'การแจ้งเตือน',
-            icon: const Icon(Icons.notifications_outlined),
-            onPressed: () => context.push('/community'),
-          ),
-          IconButton(
-            tooltip: 'ตั้งค่า',
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: () => context.push('/settings'),
-          ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+      backgroundColor: AppColors.background,
+      body: Column(
         children: [
-          ...alerts.maybeWhen(
-            data: (list) => list
-                .take(1)
-                .map(
-                  (a) => Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: _OutbreakBanner(alert: a),
-                  ),
-                )
-                .toList(),
-            orElse: () => const [],
+          _HeroHeader(
+            name: name,
+            unreadCount: unread,
+            onHistory: () => context.push('/history'),
+            onBell: () => context.push('/notifications'),
+            onSettings: () => context.push('/settings'),
           ),
-          _WeatherCard(
-            asyncForecast: forecast,
-            onTap: () => context.push('/weather'),
-          ),
-          const SizedBox(height: 16),
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-            childAspectRatio: 1.25,
-            children: [
-              _FeatureTile(
-                icon: Icons.coronavirus_outlined,
-                title: 'ถามโรคข้าว',
-                subtitle: 'ถ่ายรูปวินิจฉัย',
-                background: const Color(0xFFEAF3DE),
-                foreground: const Color(0xFF27500A),
-                onTap: () => context.push('/disease-detection'),
-              ),
-              _FeatureTile(
-                icon: Icons.bug_report_outlined,
-                title: 'ถามศัตรูพืช',
-                subtitle: 'ตรวจแมลง',
-                background: const Color(0xFFFAEEDA),
-                foreground: const Color(0xFF854F0B),
-                onTap: () => context.push('/pest-identification'),
-              ),
-              _FeatureTile(
-                icon: Icons.chat_bubble_outline,
-                title: 'ถามพัสดี',
-                subtitle: 'ผู้ช่วย AI',
-                background: const Color(0xFFE1F5EE),
-                foreground: AppColors.adminTeal,
-                onTap: () => context.push('/chatbot'),
-              ),
-              _FeatureTile(
-                icon: Icons.show_chart,
-                title: 'ผลผลิต',
-                subtitle: 'คาดการณ์',
-                background: const Color(0xFFE6F1FB),
-                foreground: AppColors.adminBlue,
-                onTap: () => context.push('/yield'),
-              ),
-            ],
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+              children: [
+                ...alerts.maybeWhen(
+                  data: (list) => list
+                      .take(1)
+                      .map(
+                        (a) => Padding(
+                          padding: const EdgeInsets.only(bottom: 16),
+                          child: _OutbreakBanner(alert: a),
+                        ),
+                      )
+                      .toList(),
+                  orElse: () => const [],
+                ),
+                const _SectionLabel('เมนูหลัก'),
+                const SizedBox(height: 12),
+                GridView.count(
+                  crossAxisCount: 2,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 14,
+                  crossAxisSpacing: 14,
+                  childAspectRatio: 1.1,
+                  children: [
+                    _FeatureTile(
+                      icon: Icons.coronavirus_outlined,
+                      title: 'ถามโรคข้าว',
+                      subtitle: 'ถ่ายรูปวินิจฉัย',
+                      fill: AppColors.greenFill,
+                      ink: AppColors.greenInk,
+                      onTap: () => context.push('/disease-detection'),
+                    ),
+                    _FeatureTile(
+                      icon: Icons.bug_report_outlined,
+                      title: 'ถามศัตรูพืช',
+                      subtitle: 'ตรวจแมลง',
+                      fill: AppColors.amberFill,
+                      ink: AppColors.amberInk,
+                      onTap: () => context.push('/pest-identification'),
+                    ),
+                    _FeatureTile(
+                      icon: Icons.chat_bubble_outline,
+                      title: 'ถามพัสดี',
+                      subtitle: 'ผู้ช่วย AI',
+                      fill: AppColors.tealFill,
+                      ink: AppColors.tealInk,
+                      onTap: () => context.push('/chatbot'),
+                    ),
+                    _FeatureTile(
+                      icon: Icons.groups_outlined,
+                      title: 'ชุมชน',
+                      subtitle: 'ถาม-ตอบชาวนา',
+                      fill: AppColors.blueFill,
+                      ink: AppColors.blueInk,
+                      onTap: () => context.push('/community'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -140,14 +121,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         currentIndex: 0,
         type: BottomNavigationBarType.fixed,
         selectedItemColor: AppColors.primary,
-        unselectedItemColor: Colors.grey,
+        unselectedItemColor: AppColors.textMuted,
         onTap: (i) {
           switch (i) {
             case 1:
               context.push('/community');
             case 2:
-              context.push('/weather');
-            case 3:
               context.push('/profile');
           }
         },
@@ -158,14 +137,188 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             label: 'ชุมชน',
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.cloud_outlined),
-            label: 'อากาศ',
-          ),
-          BottomNavigationBarItem(
             icon: Icon(Icons.person_outline),
             label: 'โปรไฟล์',
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Curved green gradient hero at the top of the home screen — holds the
+/// greeting row. Replaces the flat app bar for a more app-like,
+/// premium feel.
+class _HeroHeader extends StatelessWidget {
+  final String name;
+  final int unreadCount;
+  final VoidCallback onHistory;
+  final VoidCallback onBell;
+  final VoidCallback onSettings;
+
+  const _HeroHeader({
+    required this.name,
+    required this.unreadCount,
+    required this.onHistory,
+    required this.onBell,
+    required this.onSettings,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppColors.primaryDark, AppColors.primary],
+        ),
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 18),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.18),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(Icons.spa, color: Colors.white, size: 22),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'สวัสดี',
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.85),
+                            fontSize: 13,
+                          ),
+                        ),
+                        Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  _RoundIconButton(
+                    icon: Icons.history,
+                    tooltip: 'ประวัติการวินิจฉัย',
+                    onTap: onHistory,
+                  ),
+                  const SizedBox(width: 8),
+                  _RoundIconButton(
+                    icon: Icons.notifications_outlined,
+                    tooltip: 'การแจ้งเตือน',
+                    onTap: onBell,
+                    badgeCount: unreadCount,
+                  ),
+                  const SizedBox(width: 8),
+                  _RoundIconButton(
+                    icon: Icons.settings_outlined,
+                    tooltip: 'ตั้งค่า',
+                    onTap: onSettings,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RoundIconButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  /// When > 0, a small red count badge is overlaid on the icon.
+  final int badgeCount;
+
+  const _RoundIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+    this.badgeCount = 0,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final button = Material(
+      color: Colors.white.withValues(alpha: 0.18),
+      shape: const CircleBorder(),
+      child: IconButton(
+        tooltip: tooltip,
+        icon: Icon(icon, color: Colors.white, size: 22),
+        onPressed: onTap,
+      ),
+    );
+
+    if (badgeCount <= 0) return button;
+
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        button,
+        Positioned(
+          right: 2,
+          top: 2,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+            constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+            decoration: BoxDecoration(
+              color: AppColors.error,
+              borderRadius: BorderRadius.circular(9),
+              border: Border.all(color: Colors.white, width: 1.5),
+            ),
+            child: Text(
+              badgeCount > 9 ? '9+' : '$badgeCount',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                height: 1.1,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Small uppercase-ish section label above a group of cards.
+class _SectionLabel extends StatelessWidget {
+  final String text;
+  const _SectionLabel(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: const TextStyle(
+        color: AppColors.textPrimary,
+        fontSize: 16,
+        fontWeight: FontWeight.w600,
       ),
     );
   }
@@ -182,9 +335,9 @@ class _OutbreakBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.error.withValues(alpha: 0.08),
+        color: AppColors.redFill,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.error.withValues(alpha: 0.35)),
+        border: Border.all(color: AppColors.redBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -193,7 +346,7 @@ class _OutbreakBanner extends StatelessWidget {
             children: [
               const Icon(
                 Icons.notifications_active,
-                color: AppColors.error,
+                color: AppColors.redInk,
                 size: 20,
               ),
               const SizedBox(width: 8),
@@ -201,8 +354,8 @@ class _OutbreakBanner extends StatelessWidget {
                 child: Text(
                   'เตือน${alert.conditionNameTh}ระบาด',
                   style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.error,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.redInk,
                   ),
                 ),
               ),
@@ -211,7 +364,7 @@ class _OutbreakBanner extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             alert.message,
-            style: const TextStyle(color: Color(0xFF791F1F), height: 1.4),
+            style: const TextStyle(color: AppColors.redInk, height: 1.4),
           ),
           const SizedBox(height: 6),
           Row(
@@ -219,12 +372,12 @@ class _OutbreakBanner extends StatelessWidget {
               const Icon(
                 Icons.place_outlined,
                 size: 13,
-                color: AppColors.error,
+                color: AppColors.redInk,
               ),
               const SizedBox(width: 4),
               Text(
                 '${alert.areaLabel} · ${_ago(alert.broadcastAt)}',
-                style: const TextStyle(color: AppColors.error, fontSize: 12),
+                style: const TextStyle(color: AppColors.redInk, fontSize: 12),
               ),
             ],
           ),
@@ -241,136 +394,76 @@ class _OutbreakBanner extends StatelessWidget {
   }
 }
 
-class _WeatherCard extends StatelessWidget {
-  final AsyncValue<WeatherForecast?> asyncForecast;
-  final VoidCallback onTap;
-  const _WeatherCard({required this.asyncForecast, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: const Color(0xFFE1F5EE),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: asyncForecast.when(
-          data: (f) {
-            if (f == null || f.daily.isEmpty) {
-              return const Row(
-                children: [
-                  Icon(Icons.location_off, color: AppColors.adminTeal),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: Text('ยังไม่ได้เลือกตำแหน่ง แตะเพื่อเลือกจังหวัด'),
-                  ),
-                ],
-              );
-            }
-            final today = f.daily.first;
-            return Row(
-              children: [
-                const Icon(
-                  Icons.wb_sunny,
-                  color: AppColors.adminTeal,
-                  size: 34,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${today.temperature.round()}°C · ${today.condition}',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 17,
-                          color: AppColors.adminTeal,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        f.provinceTh ?? f.summary,
-                        style: const TextStyle(color: AppColors.adminTeal),
-                      ),
-                    ],
-                  ),
-                ),
-                const Icon(Icons.chevron_right, color: AppColors.adminTeal),
-              ],
-            );
-          },
-          loading: () => const SizedBox(
-            height: 44,
-            child: Center(child: CircularProgressIndicator()),
-          ),
-          error: (_, __) => const Row(
-            children: [
-              Icon(Icons.cloud_off, color: AppColors.adminTeal),
-              SizedBox(width: 12),
-              Expanded(child: Text('โหลดพยากรณ์อากาศไม่ได้ แตะเพื่อลองใหม่')),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _FeatureTile extends StatelessWidget {
   final IconData icon;
   final String title;
   final String subtitle;
-  final Color background;
-  final Color foreground;
+  final Color fill;
+  final Color ink;
   final VoidCallback onTap;
 
   const _FeatureTile({
     required this.icon,
     required this.title,
     required this.subtitle,
-    required this.background,
-    required this.foreground,
+    required this.fill,
+    required this.ink,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: background,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: foreground, size: 28),
-            const SizedBox(height: 10),
-            Text(
-              title,
-              style: TextStyle(
-                color: foreground,
-                fontWeight: FontWeight.bold,
-                fontSize: 15,
-              ),
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Ink(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    color: fill,
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                  child: Icon(icon, color: ink, size: 28),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        color: AppColors.textPrimary,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 15.5,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
-            const SizedBox(height: 2),
-            Text(
-              subtitle,
-              style: TextStyle(
-                color: foreground.withValues(alpha: 0.8),
-                fontSize: 11,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

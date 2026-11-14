@@ -16,13 +16,22 @@ class ChatBubble extends StatelessWidget {
 
     final Color bg;
     if (message.isError) {
-      bg = Colors.red.shade50;
+      bg = AppColors.redFill;
     } else if (isUser) {
       bg = AppColors.primary;
     } else {
-      bg = Colors.grey.shade200;
+      bg = AppColors.surfaceMuted;
     }
-    final fg = isUser ? Colors.white : Colors.black87;
+
+    final Color fg = isUser ? Colors.white : AppColors.textPrimary;
+
+    // Bubble shape: radius 12 all corners, small corner on the tail side.
+    final borderRadius = BorderRadius.only(
+      topLeft: const Radius.circular(12),
+      topRight: const Radius.circular(12),
+      bottomLeft: Radius.circular(isUser ? 12 : 3),
+      bottomRight: Radius.circular(isUser ? 3 : 12),
+    );
 
     return Align(
       alignment: align,
@@ -34,12 +43,7 @@ class ChatBubble extends StatelessWidget {
         ),
         decoration: BoxDecoration(
           color: bg,
-          borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(16),
-            topRight: const Radius.circular(16),
-            bottomLeft: Radius.circular(isUser ? 16 : 4),
-            bottomRight: Radius.circular(isUser ? 4 : 16),
-          ),
+          borderRadius: borderRadius,
         ),
         child: Column(
           crossAxisAlignment:
@@ -50,7 +54,11 @@ class ChatBubble extends StatelessWidget {
             else if (isUser)
               SelectableText(
                 message.content,
-                style: TextStyle(color: fg, height: 1.4),
+                style: TextStyle(
+                  color: fg,
+                  fontSize: 14,
+                  height: 1.45,
+                ),
               )
             else
               MarkdownBody(
@@ -58,16 +66,20 @@ class ChatBubble extends StatelessWidget {
                 selectable: true,
                 styleSheet:
                     MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
-                  p: TextStyle(color: fg, height: 1.4, fontSize: 15),
+                  p: TextStyle(
+                    color: fg,
+                    fontSize: 14,
+                    height: 1.45,
+                  ),
                 ),
               ),
             if (!isUser && message.provider != null && !message.isLoading) ...[
               const SizedBox(height: 6),
               Text(
                 'via ${message.provider}',
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 10,
-                  color: Colors.grey.shade600,
+                  color: AppColors.textMuted,
                   fontStyle: FontStyle.italic,
                 ),
               ),
@@ -119,7 +131,11 @@ class _TypingIndicatorState extends State<_TypingIndicator>
                 opacity: 0.3 + 0.7 * (1 - (t - 0.5).abs() * 2).clamp(0.0, 1.0),
                 child: const Text(
                   '•',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
               ),
             );

@@ -108,35 +108,53 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
       backgroundColor: AppColors.background,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           child: Form(
             key: _formKey,
             child: Column(
               children: [
                 const SizedBox(height: 8),
+                // Logo tile — rounded square with greenFill bg + primaryDarker icon.
                 Container(
-                  width: 76,
-                  height: 76,
+                  width: 72,
+                  height: 72,
                   decoration: BoxDecoration(
-                    color: AppColors.primaryLight.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(22),
+                    color: AppColors.greenFill,
+                    borderRadius: BorderRadius.circular(18),
                   ),
                   child: const Icon(
                     Icons.spa,
-                    size: 40,
-                    color: AppColors.primaryDark,
+                    size: 38,
+                    color: AppColors.primaryDarker,
                   ),
                 ),
                 const SizedBox(height: 14),
                 const Text(
                   AppConstants.appName,
-                  style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  'ผู้ช่วยชาวนาอัจฉริยะ · วินิจฉัยโรคข้าว · ศัตรูพืช',
+                const SizedBox(height: 6),
+                const Text(
+                  'ผู้ช่วยชาวนาอัจฉริยะ · วินิจฉัยโรคข้าว',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.grey[700], height: 1.4),
+                  style: TextStyle(
+                    color: AppColors.textMuted,
+                    height: 1.4,
+                    fontSize: 13,
+                  ),
+                ),
+                const Text(
+                  'ศัตรูพืช',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: AppColors.textMuted,
+                    height: 1.4,
+                    fontSize: 13,
+                  ),
                 ),
                 const SizedBox(height: 24),
                 _ModeToggle(mode: _mode, onChanged: _switchMode),
@@ -177,11 +195,31 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                   suffix: IconButton(
                     icon: Icon(
                       _obscure ? Icons.visibility_off : Icons.visibility,
-                      color: Colors.grey,
+                      color: AppColors.textMuted,
                     ),
                     onPressed: () => setState(() => _obscure = !_obscure),
                   ),
                 ),
+                if (!_isSignUp)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () =>
+                          context.push('/onboarding/forgot-password'),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: const Text(
+                        'ลืมรหัสผ่าน?',
+                        style: TextStyle(
+                          color: AppColors.primaryDark,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ),
                 if (_isSignUp) ...[
                   const SizedBox(height: 14),
                   _Field(
@@ -192,24 +230,15 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                     obscure: _obscure,
                     textInputAction: TextInputAction.done,
                     onSubmitted: (_) => _submit(),
-                    validator: (v) => v != _passwordCtrl.text
-                        ? 'รหัสผ่านไม่ตรงกัน'
-                        : null,
+                    validator: (v) =>
+                        v != _passwordCtrl.text ? 'รหัสผ่านไม่ตรงกัน' : null,
                   ),
                 ],
                 const SizedBox(height: 22),
                 SizedBox(
                   width: double.infinity,
-                  height: 50,
                   child: ElevatedButton(
                     onPressed: _submitting ? null : _submit,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
                     child: _submitting
                         ? const SizedBox(
                             width: 20,
@@ -219,27 +248,24 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                               color: Colors.white,
                             ),
                           )
-                        : Text(
-                            _isSignUp ? 'สมัครสมาชิก' : 'เข้าสู่ระบบ',
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
+                        : Text(_isSignUp ? 'สมัครสมาชิก' : 'เข้าสู่ระบบ'),
                   ),
                 ),
                 const SizedBox(height: 20),
-                Row(
+                const Row(
                   children: [
-                    const Expanded(child: Divider()),
+                    Expanded(child: Divider()),
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      padding: EdgeInsets.symmetric(horizontal: 12),
                       child: Text(
                         'หรือดำเนินการต่อด้วย',
-                        style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                        style: TextStyle(
+                          color: AppColors.textMuted,
+                          fontSize: 12,
+                        ),
                       ),
                     ),
-                    const Expanded(child: Divider()),
+                    Expanded(child: Divider()),
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -254,7 +280,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                 _SocialButton(
                   icon: Icons.g_mobiledata,
                   label: 'Google',
-                  background: Colors.white,
+                  background: AppColors.surface,
                   foreground: const Color(0xFF444441),
                   bordered: true,
                   onTap: () => _continueWith('google'),
@@ -271,7 +297,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                     'เข้าสู่ระบบสำหรับเจ้าหน้าที่ / แอดมิน',
                     style: TextStyle(
                       color: AppColors.adminPrimary,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
                 ),
@@ -296,7 +322,7 @@ class _ModeToggle extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: Colors.grey.shade200,
+        color: AppColors.surfaceMuted,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
@@ -318,23 +344,15 @@ class _ModeToggle extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 10),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: selected ? Colors.white : Colors.transparent,
+            color: selected ? AppColors.surface : Colors.transparent,
             borderRadius: BorderRadius.circular(9),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.06),
-                      blurRadius: 4,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
-                : null,
+            border: selected ? Border.all(color: AppColors.border) : null,
           ),
           child: Text(
             label,
             style: TextStyle(
-              fontWeight: FontWeight.w600,
-              color: selected ? AppColors.primaryDark : Colors.grey[600],
+              fontWeight: FontWeight.w500,
+              color: selected ? AppColors.primaryDark : AppColors.textSecondary,
             ),
           ),
         ),
@@ -374,7 +392,14 @@ class _Field extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+        Text(
+          label,
+          style: const TextStyle(
+            fontWeight: FontWeight.w500,
+            color: AppColors.textSecondary,
+            fontSize: 13,
+          ),
+        ),
         const SizedBox(height: 6),
         TextFormField(
           controller: controller,
@@ -388,11 +413,6 @@ class _Field extends StatelessWidget {
             hintText: hint,
             prefixIcon: Icon(icon, color: AppColors.primary),
             suffixIcon: suffix,
-            filled: true,
-            fillColor: Colors.white,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
           ),
         ),
       ],
@@ -424,14 +444,14 @@ class _SocialButton extends StatelessWidget {
       height: 48,
       child: Material(
         color: background,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(10),
           onTap: onTap,
           child: Ink(
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              border: bordered ? Border.all(color: Colors.grey.shade300) : null,
+              borderRadius: BorderRadius.circular(10),
+              border: bordered ? Border.all(color: AppColors.border) : null,
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -442,7 +462,7 @@ class _SocialButton extends StatelessWidget {
                   label,
                   style: TextStyle(
                     color: foreground,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                     fontSize: 15,
                   ),
                 ),

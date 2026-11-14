@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 
 import '../features/admin/screens/admin_dashboard_screen.dart';
 import '../features/admin/screens/data_labeling_screen.dart';
+import '../features/admin/screens/dataset_edit_screen.dart';
+import '../features/admin/screens/dataset_screen.dart';
 import '../features/admin/screens/outbreak_detail_screen.dart';
 import '../features/admin/screens/outbreak_map_screen.dart';
 import '../features/admin/screens/review_queue_screen.dart';
@@ -10,17 +12,20 @@ import '../features/admin/screens/user_management_screen.dart';
 import '../features/benchmark/screens/benchmark_screen.dart';
 import '../features/chatbot/screens/chatbot_screen.dart';
 import '../models/community_report.dart';
+import '../models/training_sample.dart';
 import '../features/community/screens/community_screen.dart';
+import '../features/community/screens/create_post_screen.dart';
 import '../features/dashboard/screens/dashboard_screen.dart';
+import '../features/dashboard/screens/notifications_screen.dart';
 import '../features/disease_detection/screens/disease_detection_screen.dart';
+import '../features/history/screens/diagnosis_history_screen.dart';
 import '../features/onboarding/screens/admin_login_screen.dart';
+import '../features/onboarding/screens/forgot_password_screen.dart';
 import '../features/onboarding/screens/setup_profile_screen.dart';
 import '../features/onboarding/screens/signup_screen.dart';
 import '../features/pest_identification/screens/pest_identification_screen.dart';
 import '../features/profile/screens/profile_screen.dart';
 import '../features/settings/screens/settings_screen.dart';
-import '../features/weather/screens/weather_screen.dart';
-import '../features/yield_prediction/screens/yield_prediction_screen.dart';
 
 /// App router — the dashboard at `/` is the home screen and other
 /// features navigate via `context.push(...)`. A seed prompt can be
@@ -45,6 +50,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             name: 'onboardingSetup',
             builder: (context, state) => const SetupProfileScreen(),
           ),
+          GoRoute(
+            path: 'forgot-password',
+            name: 'forgotPassword',
+            builder: (context, state) => const ForgotPasswordScreen(),
+          ),
         ],
       ),
       GoRoute(
@@ -66,19 +76,26 @@ final routerProvider = Provider<GoRouter>((ref) {
         },
       ),
       GoRoute(
-        path: '/weather',
-        name: 'weather',
-        builder: (context, state) => const WeatherScreen(),
-      ),
-      GoRoute(
-        path: '/yield',
-        name: 'yield',
-        builder: (context, state) => const YieldPredictionScreen(),
-      ),
-      GoRoute(
         path: '/community',
         name: 'community',
         builder: (context, state) => const CommunityScreen(),
+        routes: [
+          GoRoute(
+            path: 'new',
+            name: 'communityNew',
+            builder: (context, state) => const CreatePostScreen(),
+          ),
+        ],
+      ),
+      GoRoute(
+        path: '/notifications',
+        name: 'notifications',
+        builder: (context, state) => const NotificationsScreen(),
+      ),
+      GoRoute(
+        path: '/history',
+        name: 'history',
+        builder: (context, state) => const DiagnosisHistoryScreen(),
       ),
       GoRoute(
         path: '/profile',
@@ -120,6 +137,22 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/admin/users',
         name: 'adminUsers',
         builder: (context, state) => const UserManagementScreen(),
+      ),
+      GoRoute(
+        path: '/admin/dataset',
+        name: 'adminDataset',
+        builder: (context, state) => const DatasetScreen(),
+        routes: [
+          GoRoute(
+            path: 'edit',
+            name: 'adminDatasetEdit',
+            builder: (context, state) => DatasetEditScreen(
+              existing: state.extra is TrainingSample
+                  ? state.extra as TrainingSample
+                  : null,
+            ),
+          ),
+        ],
       ),
       GoRoute(
         path: '/admin/map',

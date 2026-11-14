@@ -8,16 +8,15 @@ class AppConstants {
   static const String chatbotName = 'Pasadee';
   static const String chatbotNameThai = 'พัสดี';
 
-  // AI Model Files (TFLite)
-  static const String diseaseModelPath =
-      'assets/models/rice_disease_model.tflite';
-  static const String pestModelPath =
-      'assets/models/pest_detection_model.tflite';
+  // AI Model Files (TFLite) — actual asset filenames produced by the training
+  // pipelines in ml/disease_model and ml/pest_model.
+  static const String diseaseModelPath = 'assets/models/rice_disease.tflite';
+  static const String pestModelPath = 'assets/models/rice_pest.tflite';
   static const String diseaseLabelsPath = 'assets/models/disease_labels.txt';
   static const String pestLabelsPath = 'assets/models/pest_labels.txt';
 
   // Image Processing
-  static const int imageInputSize = 224; // EfficientNet-B0 input
+  static const int imageInputSize = 224; // MobileNetV2 input
   static const double confidenceThreshold = 0.75;
 
   // API Endpoints

@@ -19,14 +19,30 @@ class DiseaseResultCard extends StatelessWidget {
     required this.onAskPasadee,
   });
 
+  /// Map severity to soft fill / ink token pair.
+  (Color fill, Color ink) get _severityTokens {
+    switch (result.severity) {
+      case DiseaseSeverity.low:
+        return (AppColors.greenFill, AppColors.greenInk);
+      case DiseaseSeverity.medium:
+        return (AppColors.amberFill, AppColors.amberInk);
+      case DiseaseSeverity.high:
+      case DiseaseSeverity.critical:
+        return (AppColors.redFill, AppColors.redInk);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final confidencePct = (result.confidence * 100).toStringAsFixed(1);
+    final confidencePct = (result.confidence * 100).toStringAsFixed(0);
+    final (pillFill, pillInk) = _severityTokens;
+
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // ── Captured image (or placeholder) ──────────────────────────────
           if (result.imagePath != null)
             ClipRRect(
               borderRadius: BorderRadius.circular(12),
@@ -34,88 +50,112 @@ class DiseaseResultCard extends StatelessWidget {
                 File(result.imagePath!),
                 height: 220,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(
-                  height: 220,
-                  color: Colors.grey[200],
-                  alignment: Alignment.center,
-                  child: const Icon(Icons.broken_image, size: 56),
-                ),
+                errorBuilder: (_, __, ___) => _ImagePlaceholder(),
               ),
-            ),
+            )
+          else
+            _ImagePlaceholder(),
+
           const SizedBox(height: 16),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 12,
-                        height: 12,
-                        decoration: BoxDecoration(
-                          color: result.severityColor,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        result.severityLabelTh,
-                        style: TextStyle(
-                          color: result.severityColor,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const Spacer(),
-                      Text('ความมั่นใจ $confidencePct%'),
-                    ],
+
+          // ── Flat result card ──────────────────────────────────────────────
+          Container(
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.border),
+            ),
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Severity pill
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
                   ),
-                  const SizedBox(height: 12),
-                  Text(
-                    result.diseaseName,
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
+                  decoration: BoxDecoration(
+                    color: pillFill,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    '● ${result.severityLabelTh} · มั่นใจ $confidencePct%',
+                    style: TextStyle(
+                      color: pillInk,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
-                  Text(
-                    result.diseaseNameEn,
-                    style: TextStyle(color: Colors.grey[600]),
+                ),
+                const SizedBox(height: 12),
+
+                // Disease name
+                Text(
+                  result.diseaseName,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
                   ),
-                  const Divider(height: 24),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Icon(
-                        Icons.tips_and_updates_outlined,
-                        color: AppColors.primary,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          result.recommendation,
-                          style: const TextStyle(fontSize: 15, height: 1.4),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  result.diseaseNameEn,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textMuted,
+                  ),
+                ),
+
+                const Divider(height: 24),
+
+                // Recommendation row
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(
+                      Icons.tips_and_updates_outlined,
+                      color: AppColors.primary,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        result.recommendation,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          height: 1.4,
+                          color: AppColors.textPrimary,
                         ),
                       ),
-                    ],
-                  ),
-                  if (result.details != null) ...[
-                    const SizedBox(height: 16),
-                    Text(
-                      result.details!,
-                      style: TextStyle(color: Colors.grey[800], height: 1.4),
                     ),
                   ],
+                ),
+
+                if (result.details != null) ...[
+                  const SizedBox(height: 16),
+                  Text(
+                    result.details!,
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      height: 1.4,
+                    ),
+                  ),
                 ],
-              ),
+              ],
             ),
           ),
+
+          // ── Cloud second opinion (low-confidence only) ────────────────────
           if (result.imagePath != null && result.confidence < 0.75) ...[
             const SizedBox(height: 16),
             CloudSecondOpinion(imagePath: result.imagePath!),
           ],
+
           const SizedBox(height: 16),
+
+          // ── Action button row ─────────────────────────────────────────────
           Row(
             children: [
               Expanded(
@@ -136,6 +176,26 @@ class DiseaseResultCard extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Placeholder shown when no captured image is available or fails to load.
+class _ImagePlaceholder extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 220,
+      decoration: BoxDecoration(
+        color: AppColors.greenFill,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      alignment: Alignment.center,
+      child: const Icon(
+        Icons.eco_outlined,
+        size: 64,
+        color: AppColors.greenInk,
       ),
     );
   }

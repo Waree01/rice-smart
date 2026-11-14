@@ -1,6 +1,10 @@
-/// A single detection box from the pest YOLO model.
+/// A single pest identified by the on-device classifier.
 class PestDetection {
-  /// English common name, e.g. "Brown planthopper".
+  /// Canonical class id, e.g. "brown_planthopper" (matches pest_labels.txt
+  /// and the KnowledgeBase / CanonicalLabels id).
+  final String id;
+
+  /// English common name, e.g. "Brown Planthopper".
   final String nameEn;
 
   /// Thai label, e.g. "เพลี้ยกระโดดสีน้ำตาล".
@@ -10,10 +14,12 @@ class PestDetection {
   final double confidence;
 
   /// Normalized bounding box [left, top, right, bottom] in [0.0, 1.0]
-  /// image coordinates.
+  /// image coordinates. The model is a classifier, so this is the whole frame
+  /// — kept for UI/data compatibility.
   final List<double> bbox;
 
   const PestDetection({
+    required this.id,
     required this.nameEn,
     required this.nameTh,
     required this.confidence,

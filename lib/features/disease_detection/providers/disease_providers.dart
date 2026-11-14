@@ -5,6 +5,7 @@ import '../../../models/community_report.dart';
 import '../../../models/disease_result.dart';
 import '../../admin/providers/admin_providers.dart';
 import '../../community/providers/community_providers.dart';
+import '../../history/providers/history_providers.dart';
 import '../../profile/providers/profile_providers.dart';
 import '../services/disease_inference_service.dart';
 
@@ -29,11 +30,28 @@ class DiseaseDetectionController
     try {
       final result = await _service.classify(imagePath: imagePath);
       state = AsyncValue.data(result);
+      await _saveToHistory(result);
       await _maybeReportToCommunity(result);
       await _maybeQueueForReview(result);
     } catch (e, s) {
       state = AsyncValue.error(e, s);
     }
+  }
+
+  /// Persist every result to the farmer's personal diagnosis history so
+  /// they can revisit past scans from the history screen.
+  Future<void> _saveToHistory(DiseaseResult result) async {
+    await _ref.read(diagnosisHistoryServiceProvider).add(
+          kind: ReportKind.disease,
+          labelTh: result.diseaseName,
+          labelEn: result.diseaseNameEn,
+          confidence: result.confidence,
+          recommendation: result.recommendation,
+          imagePath: result.imagePath,
+          severityLabel: result.severityLabelTh,
+          detectedAt: result.detectedAt,
+        );
+    _ref.invalidate(diagnosisHistoryProvider);
   }
 
   /// Send detections the model was *unsure* about (< 75%) to the admin
@@ -78,8 +96,8 @@ class DiseaseDetectionController
         return 'brown_spot';
       case 'Bacterial Leaf Blight':
         return 'bacterial_leaf_blight';
-      case 'Sheath Blight':
-        return 'sheath_blight';
+      case 'Tungro':
+        return 'tungro';
       default:
         return r.diseaseNameEn.toLowerCase().replaceAll(' ', '_');
     }

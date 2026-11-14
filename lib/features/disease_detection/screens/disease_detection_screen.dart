@@ -47,8 +47,9 @@ class DiseaseDetectionScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('วินิจฉัยโรคข้าว'),
-        backgroundColor: AppColors.primary,
+        backgroundColor: AppColors.diseaseHeader,
         foregroundColor: Colors.white,
+        centerTitle: false,
         actions: [
           if (state.valueOrNull != null)
             IconButton(
@@ -98,15 +99,15 @@ class DiseaseDetectionScreen extends ConsumerWidget {
             Expanded(
               child: OutlinedButton.icon(
                 onPressed: () => _capture(context, ref, ImageSource.gallery),
-                icon: const Icon(Icons.photo_library),
-                label: const Text('จากคลัง'),
+                icon: const Icon(Icons.photo_library_outlined),
+                label: const Text('คลังภาพ'),
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: ElevatedButton.icon(
                 onPressed: () => _capture(context, ref, ImageSource.camera),
-                icon: const Icon(Icons.camera_alt),
+                icon: const Icon(Icons.camera_alt_outlined),
                 label: const Text('ถ่ายรูป'),
               ),
             ),
@@ -122,28 +123,63 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
-      child: Padding(
-        padding: EdgeInsets.all(32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.local_florist, size: 80, color: AppColors.primary),
-            SizedBox(height: 16),
-            Text(
-              'ถ่ายภาพใบข้าวที่สงสัยว่าเป็นโรค',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-              textAlign: TextAlign.center,
+    return Column(
+      children: [
+        Expanded(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 32),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  // Camera viewfinder placeholder
+                  Container(
+                    width: double.infinity,
+                    height: 260,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF173404),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    alignment: Alignment.center,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        // Frame border
+                        Container(
+                          width: 120,
+                          height: 120,
+                          decoration: BoxDecoration(
+                            border: Border.all(
+                              color: const Color(0xFF97C459),
+                              width: 2,
+                            ),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        // Icon inside frame
+                        const Icon(
+                          Icons.camera_outlined,
+                          size: 52,
+                          color: Color(0xFFC0DD97),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'เล็งใบข้าวให้อยู่ในกรอบ',
+                    style: TextStyle(
+                      color: AppColors.textMuted,
+                      fontSize: 13,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
             ),
-            SizedBox(height: 8),
-            Text(
-              'AI จะวิเคราะห์โรคและแนะนำวิธีจัดการ\n(การประมวลผลเกิดบนเครื่อง ไม่ส่งภาพออกนอก)',
-              style: TextStyle(color: Colors.grey),
-              textAlign: TextAlign.center,
-            ),
-          ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -159,7 +195,10 @@ class _AnalyzingView extends StatelessWidget {
         children: [
           CircularProgressIndicator(),
           SizedBox(height: 16),
-          Text('กำลังวิเคราะห์ภาพด้วย AI...'),
+          Text(
+            'กำลังวิเคราะห์ภาพด้วย AI...',
+            style: TextStyle(color: AppColors.textSecondary),
+          ),
         ],
       ),
     );
@@ -179,9 +218,17 @@ class _ErrorState extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.error_outline, color: Colors.red, size: 56),
+            const Icon(
+              Icons.error_outline,
+              color: AppColors.redInk,
+              size: 56,
+            ),
             const SizedBox(height: 12),
-            Text(message, textAlign: TextAlign.center),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppColors.textSecondary),
+            ),
             const SizedBox(height: 16),
             ElevatedButton(
               onPressed: onRetry,

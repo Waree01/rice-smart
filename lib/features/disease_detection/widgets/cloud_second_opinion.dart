@@ -65,89 +65,119 @@ class _CloudSecondOpinionState extends ConsumerState<CloudSecondOpinion> {
   @override
   Widget build(BuildContext context) {
     if (_result != null) {
-      return Card(
-        color: AppColors.info.withValues(alpha: 0.06),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Icon(Icons.cloud_done, color: AppColors.info),
-                  const SizedBox(width: 8),
-                  Text(
-                    'ผู้เชี่ยวชาญคลาวด์ (${_providers[_result!.provider] ?? _result!.provider})',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              MarkdownBody(data: _result!.text, selectable: true),
-            ],
-          ),
+      return Container(
+        decoration: BoxDecoration(
+          color: AppColors.blueFill,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.border),
         ),
-      );
-    }
-
-    return Card(
-      color: Colors.grey.shade50,
-      child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Row(
+            Row(
               children: [
-                Icon(Icons.help_outline, color: AppColors.info),
-                SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'ไม่แน่ใจผลการวินิจฉัย?',
-                    style: TextStyle(fontWeight: FontWeight.bold),
+                const Icon(
+                  Icons.cloud_done,
+                  color: AppColors.blueInk,
+                  size: 20,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  'ผู้เชี่ยวชาญคลาวด์ '
+                  '(${_providers[_result!.provider] ?? _result!.provider})',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.blueInk,
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 6),
-            const Text(
-              'ขอความเห็นที่สองจาก LLM บนคลาวด์ — ภาพจะถูกส่งออกนอกเครื่องเฉพาะเมื่อคุณกดปุ่มนี้',
-              style: TextStyle(fontSize: 12, color: Colors.grey),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                DropdownButton<String>(
-                  value: _provider,
-                  items: [
-                    for (final entry in _providers.entries)
-                      DropdownMenuItem(
-                        value: entry.key,
-                        child: Text(entry.value),
-                      ),
-                  ],
-                  onChanged: (v) => setState(() => _provider = v ?? 'claude'),
-                ),
-                const Spacer(),
-                ElevatedButton.icon(
-                  onPressed: _loading ? null : _run,
-                  icon: _loading
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.cloud_upload_outlined),
-                  label: const Text('ถามคลาวด์'),
-                ),
-              ],
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: 8),
-              Text(_error!, style: const TextStyle(color: Colors.red)),
-            ],
+            const SizedBox(height: 8),
+            MarkdownBody(data: _result!.text, selectable: true),
           ],
         ),
+      );
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(
+                Icons.help_outline,
+                color: AppColors.blueInk,
+                size: 20,
+              ),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'ไม่แน่ใจผลการวินิจฉัย?',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'ขอความเห็นที่สองจาก LLM บนคลาวด์ — ภาพจะถูกส่งออกนอกเครื่องเฉพาะเมื่อคุณกดปุ่มนี้',
+            style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              DropdownButton<String>(
+                value: _provider,
+                underline: const SizedBox.shrink(),
+                style: const TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: 14,
+                ),
+                items: [
+                  for (final entry in _providers.entries)
+                    DropdownMenuItem(
+                      value: entry.key,
+                      child: Text(entry.value),
+                    ),
+                ],
+                onChanged: (v) => setState(() => _provider = v ?? 'claude'),
+              ),
+              const Spacer(),
+              ElevatedButton.icon(
+                onPressed: _loading ? null : _run,
+                icon: _loading
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.cloud_upload_outlined),
+                label: const Text('ถามคลาวด์'),
+              ),
+            ],
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              _error!,
+              style: const TextStyle(color: AppColors.redInk, fontSize: 13),
+            ),
+          ],
+        ],
       ),
     );
   }

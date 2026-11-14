@@ -12,7 +12,8 @@ class CanonicalLabel {
 class CanonicalLabels {
   CanonicalLabels._();
 
-  /// Rice-leaf disease classes (matches the disease classifier head).
+  /// Rice-leaf disease classes — order MUST match the disease classifier head
+  /// (assets/models/disease_labels.txt / ml/disease_model CLASSES).
   static const List<CanonicalLabel> diseases = [
     CanonicalLabel('rice_blast', 'โรคไหม้ข้าว', 'Rice Blast'),
     CanonicalLabel('brown_spot', 'ใบจุดสีน้ำตาล', 'Brown Spot'),
@@ -21,21 +22,22 @@ class CanonicalLabels {
       'ขอบใบแห้ง',
       'Bacterial Leaf Blight',
     ),
-    CanonicalLabel('sheath_blight', 'กาบใบแห้ง', 'Sheath Blight'),
+    CanonicalLabel('tungro', 'โรคใบสีส้ม', 'Tungro'),
     CanonicalLabel('healthy', 'ปกติ', 'Healthy'),
   ];
 
-  /// Pest classes (matches the pest detector head).
+  /// Pest classes — order MUST match the pest classifier head
+  /// (assets/models/pest_labels.txt / ml/pest_model CLASSES).
   static const List<CanonicalLabel> pests = [
     CanonicalLabel(
       'brown_planthopper',
       'เพลี้ยกระโดดสีน้ำตาล',
-      'Brown planthopper',
+      'Brown Planthopper',
     ),
-    CanonicalLabel('rice_stem_borer', 'หนอนกอข้าว', 'Yellow stem borer'),
-    CanonicalLabel('rice_leaffolder', 'หนอนม้วนใบ', 'Rice leaffolder'),
-    CanonicalLabel('rice_bug', 'มวนข้าว', 'Rice bug'),
-    CanonicalLabel('golden_apple_snail', 'หอยเชอรี่', 'Golden apple snail'),
+    CanonicalLabel('rice_stem_borer', 'หนอนกอข้าว', 'Yellow Stem Borer'),
+    CanonicalLabel('rice_leaffolder', 'หนอนม้วนใบ', 'Rice Leaffolder'),
+    CanonicalLabel('rice_leafhopper', 'เพลี้ยจักจั่นเขียว', 'Green Rice Leafhopper'),
+    CanonicalLabel('rice_gall_midge', 'แมลงบั่ว', 'Rice Gall Midge'),
   ];
 
   static List<CanonicalLabel> forKind({required bool isPest}) =>
@@ -44,6 +46,13 @@ class CanonicalLabels {
   static String nameThFor(String id) {
     for (final l in [...diseases, ...pests]) {
       if (l.id == id) return l.nameTh;
+    }
+    return id;
+  }
+
+  static String nameEnFor(String id) {
+    for (final l in [...diseases, ...pests]) {
+      if (l.id == id) return l.nameEn;
     }
     return id;
   }

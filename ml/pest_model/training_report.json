@@ -1,0 +1,102 @@
+{
+  "version": "1.0.0",
+  "dataset": "Zenodo 10.5281/zenodo.8418217 (Rice Pest Dataset)",
+  "architecture": "MobileNetV2",
+  "img_size": 224,
+  "classes": [
+    "brown_planthopper",
+    "rice_stem_borer",
+    "rice_leaffolder",
+    "rice_leafhopper",
+    "rice_gall_midge"
+  ],
+  "test_accuracy_keras": 0.8787878751754761,
+  "test_loss_keras": 0.35258686542510986,
+  "per_class_metrics": {
+    "brown_planthopper": {
+      "precision": 0.7878787878787878,
+      "recall": 0.7222222222222222,
+      "f1-score": 0.7536231884057971,
+      "support": 36.0
+    },
+    "rice_stem_borer": {
+      "precision": 0.8846153846153846,
+      "recall": 0.9324324324324325,
+      "f1-score": 0.9078947368421053,
+      "support": 74.0
+    },
+    "rice_leaffolder": {
+      "precision": 0.9041095890410958,
+      "recall": 0.9041095890410958,
+      "f1-score": 0.9041095890410958,
+      "support": 73.0
+    },
+    "rice_leafhopper": {
+      "precision": 0.8333333333333334,
+      "recall": 0.8,
+      "f1-score": 0.8163265306122449,
+      "support": 25.0
+    },
+    "rice_gall_midge": {
+      "precision": 0.9565217391304348,
+      "recall": 0.9565217391304348,
+      "f1-score": 0.9565217391304348,
+      "support": 23.0
+    },
+    "accuracy": 0.8787878787878788,
+    "macro avg": {
+      "precision": 0.8732917667998074,
+      "recall": 0.863057196565237,
+      "f1-score": 0.8676951568063356,
+      "support": 231.0
+    },
+    "weighted avg": {
+      "precision": 0.877309559127741,
+      "recall": 0.8787878787878788,
+      "f1-score": 0.8775879159057602,
+      "support": 231.0
+    }
+  },
+  "confusion_matrix": [
+    [
+      26,
+      2,
+      3,
+      4,
+      1
+    ],
+    [
+      3,
+      69,
+      2,
+      0,
+      0
+    ],
+    [
+      3,
+      4,
+      66,
+      0,
+      0
+    ],
+    [
+      1,
+      2,
+      2,
+      20,
+      0
+    ],
+    [
+      0,
+      1,
+      0,
+      0,
+      22
+    ]
+  ],
+  "epochs_stage1": 10,
+  "epochs_stage2": 20,
+  "test_accuracy_tflite": 0.8701298701298701,
+  "tflite_size_mb": 2.59,
+  "accuracy_drop_int8": 0.0087
+}

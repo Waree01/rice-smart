@@ -1,0 +1,20 @@
+# RiceSmart pest model — training dependencies.
+# Install with:  pip install -r ml/pest_model/requirements.txt
+#
+# Same stack as ml/disease_model. TensorFlow 2.15 (Keras 2) is the reference pin
+# for a local Python 3.9-3.11 env. On TF 2.16+ (e.g. current Colab, Python 3.12)
+# install tf_keras instead and keep TF_USE_LEGACY_KERAS=1 (train.py sets it).
+tensorflow==2.15.0
+# For TF 2.16+ environments (e.g. current Google Colab), install this instead of
+# pinning TF 2.15, and keep TF_USE_LEGACY_KERAS=1 (train.py sets it for you):
+# tf_keras
+
+# Image loading / preprocessing
+numpy<2.0
+Pillow>=10.0.0
+
+# Evaluation metrics (classification_report, confusion_matrix)
+scikit-learn>=1.3.0
+
+# Only needed for the HuggingFace path (USE_LOCAL_DATA=false, IP102).
+datasets>=2.14.0

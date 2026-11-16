@@ -1,0 +1,124 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isAdmin() {
+      return signedIn() && request.auth.token.get('admin', false) == true;
+    }
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+    function nullOrString(v, maxLen) {
+      return v == null || (v is string && v.size() <= maxLen);
+    }
+    function nullOrGeohash(v, len) {
+      return v == null || (v is string && v.size() == len);
+    }
+
+    // ---- users ----
+    function validUserShape() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['displayName', 'email', 'role', 'provinceTh',
+                               'geohash5', 'geohash4', 'createdAt', 'updatedAt'])
+        && d.keys().hasAll(['displayName', 'role'])
+        && d.displayName is string && d.displayName.size() <= 80
+        && (!('provinceTh' in d) || nullOrString(d.provinceTh, 40))
+        && (!('geohash5' in d) || nullOrGeohash(d.geohash5, 5))
+        && (!('geohash4' in d) || nullOrGeohash(d.geohash4, 4));
+    }
+    function emailMatchesToken() {
+      return !('email' in request.auth.token)
+        || request.resource.data.get('email', null) == request.auth.token.email;
+    }
+
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if isOwner(uid)
+        && validUserShape()
+        && emailMatchesToken()
+        && request.resource.data.role == 'farmer';
+      allow update: if validUserShape()
+        && (isAdmin()
+            || (isOwner(uid)
+                && emailMatchesToken()
+                && request.resource.data.role == resource.data.role));
+      allow delete: if false;
+    }
+
+    // ---- reports (create-only; one per uid+condition+UTC day) ----
+    function validReport(id) {
+      let d = request.resource.data;
+      let day = int(request.time.toMillis() / 86400000);
+      let prefix = request.auth.uid + '_' + d.conditionId + '_';
+      return d.keys().hasOnly(['uid', 'kind', 'conditionId', 'conditionNameTh',
+                               'confidence', 'geohash5', 'geohash4',
+                               'provinceTh', 'reportedAt'])
+        && d.keys().hasAll(['uid', 'kind', 'conditionId', 'conditionNameTh',
+                            'confidence', 'geohash5', 'geohash4', 'reportedAt'])
+        && d.uid == request.auth.uid
+        && d.kind in ['disease', 'pest']
+        && d.conditionId is string
+        && d.conditionId.size() >= 1 && d.conditionId.size() <= 40
+        && d.conditionId.matches('^[a-z0-9_]+$')
+        && d.conditionId != 'healthy'
+        && d.conditionNameTh is string
+        && d.conditionNameTh.size() >= 1 && d.conditionNameTh.size() <= 60
+        && d.confidence is number && d.confidence >= 0.55 && d.confidence <= 1
+        && d.geohash5 is string && d.geohash5.size() == 5
+        && d.geohash5.matches('^[0-9b-hjkmnp-z]{5}$')
+        && d.geohash4 == d.geohash5[0:4]
+        && (!('provinceTh' in d) || nullOrString(d.provinceTh, 40))
+        && d.reportedAt == request.time
+        // Dedup id; day-1 tolerates writes queued offline across midnight UTC.
+        && (id == prefix + string(day) || id == prefix + string(day - 1));
+    }
+
+    match /reports/{id} {
+      allow create: if signedIn() && validReport(id);
+      allow read: if isAdmin();
+      allow update, delete: if false;
+    }
+
+    // Written only by Cloud Functions (admin SDK bypasses rules).
+    match /clusters/{id} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // ---- alerts ----
+    // Limitation: rules cannot loop, so only the first element of
+    // targetGeohash4 is type/size checked (list size is capped at 9).
+    function validAlert() {
+      let d = request.resource.data;
+      return d.radiusKm is number && d.radiusKm >= 1 && d.radiusKm <= 20
+        && d.targetGeohash4 is list
+        && d.targetGeohash4.size() >= 1 && d.targetGeohash4.size() <= 9
+        && d.targetGeohash4[0] is string && d.targetGeohash4[0].size() == 4
+        && d.message is string && d.message.size() >= 1 && d.message.size() <= 300
+        && d.areaLabel is string && d.areaLabel.size() >= 1 && d.areaLabel.size() <= 80
+        && d.conditionNameTh is string
+        && d.conditionNameTh.size() >= 1 && d.conditionNameTh.size() <= 60
+        && d.conditionId is string && d.conditionId.size() <= 40
+        && d.geohash5 is string && d.geohash5.size() == 5
+        && d.active is bool
+        && d.expiresAt is timestamp
+        && d.pointCount is int;
+    }
+
+    match /alerts/{id} {
+      allow read: if signedIn();
+      allow create: if isAdmin() && validAlert();
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active'])
+        && request.resource.data.active is bool;
+      allow delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

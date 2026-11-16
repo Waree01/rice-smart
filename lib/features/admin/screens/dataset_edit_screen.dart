@@ -1,3 +1,11 @@
+// ============================================================
+// dataset_edit_screen.dart
+// ------------------------------------------------------------
+// ไฟล์นี้ทำอะไร: ฟอร์มเพิ่ม/แก้ไขตัวอย่างข้อมูลเทรน 1 รายการ (รูป, ชนิดโรค/ศัตรูพืช, ป้ายคลาส, บันทึกเพิ่มเติม)
+// เปิดจาก dataset_screen.dart: ถ้าไม่มี existing = เพิ่มใหม่, มี existing = แก้ไข/ลบ
+// บันทึกผ่าน TrainingDataService (admin_providers.dart) แล้วสั่ง refreshAdmin ให้รายการโหลดใหม่
+// ============================================================
+
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -13,7 +21,9 @@ import '../providers/admin_providers.dart';
 
 /// Add / edit one training example (admin). Opened from the dataset
 /// screen; a null [existing] means "add new".
+/// เป็น StatefulWidget เพราะมีค่าฟอร์มที่แก้ไขได้ (ชนิด, ป้าย, รูป, โน้ต, สถานะกำลังบันทึก)
 class DatasetEditScreen extends ConsumerStatefulWidget {
+  /// ตัวอย่างที่กำลังแก้ไข; null แปลว่าโหมดเพิ่มใหม่
   final TrainingSample? existing;
   const DatasetEditScreen({super.key, this.existing});
 
@@ -21,18 +31,30 @@ class DatasetEditScreen extends ConsumerStatefulWidget {
   ConsumerState<DatasetEditScreen> createState() => _DatasetEditScreenState();
 }
 
+/// state ของฟอร์ม: เก็บค่าที่ผู้ใช้กรอกไว้จนกว่าจะกดบันทึก
 class _DatasetEditScreenState extends ConsumerState<DatasetEditScreen> {
+  /// ชนิดข้อมูล: โรคข้าว หรือ ศัตรูพืช (กำหนดว่าจะแสดงป้ายชุดไหน)
   late ReportKind _kind;
+
+  /// id ของป้ายคลาสที่เลือก (null = ยังไม่เลือก จึงยังบันทึกไม่ได้)
   String? _labelId;
+
+  /// path ไฟล์รูปในเครื่อง (ไม่บังคับ)
   String? _imagePath;
+
+  /// ตัวควบคุมช่องบันทึกเพิ่มเติม ต้อง dispose ตอนปิดหน้า
   late final TextEditingController _note;
+
+  /// true ระหว่างบันทึก/ใช้ปิดปุ่มกันกดซ้ำ
   bool _saving = false;
 
+  /// true เมื่อเป็นโหมดแก้ไข
   bool get _isEdit => widget.existing != null;
 
   @override
   void initState() {
     super.initState();
+    // โหมดแก้ไข: ใส่ค่าเดิมลงฟอร์ม; โหมดเพิ่ม: ใช้ค่าเริ่มต้น (โรคข้าว, ไม่มีป้าย)
     final e = widget.existing;
     _kind = e?.kind ?? ReportKind.disease;
     _labelId = e?.labelId;
@@ -46,6 +68,7 @@ class _DatasetEditScreenState extends ConsumerState<DatasetEditScreen> {
     super.dispose();
   }
 
+  /// เลือกรูปจากกล้องหรือคลังภาพ (ย่อความกว้างไม่เกิน 1280 px เพื่อประหยัดพื้นที่)
   Future<void> _pickImage(ImageSource source) async {
     final picked =
         await ImagePicker().pickImage(source: source, maxWidth: 1280);
@@ -54,11 +77,15 @@ class _DatasetEditScreenState extends ConsumerState<DatasetEditScreen> {
     }
   }
 
+  /// กดบันทึก -> เพิ่มหรืออัปเดตผ่าน TrainingDataService แล้วรีเฟรชและปิดหน้า
   Future<void> _save() async {
+    // ต้องเลือกป้ายก่อนเสมอ (ปุ่มบันทึกก็ปิดไว้ถ้ายังไม่เลือก)
     if (_labelId == null) return;
     setState(() => _saving = true);
     final service = ref.read(trainingDataServiceProvider);
+    // โน้ตว่างให้เก็บเป็น null ไม่ใช่สตริงว่าง
     final note = _note.text.trim().isEmpty ? null : _note.text.trim();
+    // แก้ไขแถวเดิมตาม id / หรือเพิ่มแถวใหม่
     if (_isEdit) {
       await service.update(
         widget.existing!.id,
@@ -79,6 +106,7 @@ class _DatasetEditScreenState extends ConsumerState<DatasetEditScreen> {
     if (mounted) context.pop();
   }
 
+  /// ลบตัวอย่าง: ถามยืนยันก่อน ถ้ายืนยันจึงลบผ่าน service แล้วปิดหน้า
   Future<void> _delete() async {
     final ok = await showDialog<bool>(
       context: context,
@@ -106,6 +134,7 @@ class _DatasetEditScreenState extends ConsumerState<DatasetEditScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // ป้ายที่เลือกได้ขึ้นกับชนิดที่เลือกอยู่ (โรค/ศัตรูพืช)
     final labels = CanonicalLabels.forKind(isPest: _kind == ReportKind.pest);
     final hasImage = _imagePath != null && File(_imagePath!).existsSync();
 
@@ -126,6 +155,7 @@ class _DatasetEditScreenState extends ConsumerState<DatasetEditScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          // ส่วนรูป: แตะเพื่อเลือกรูป (มีรูปแล้วจะมีปุ่ม "เปลี่ยนรูป" เพิ่ม)
           // Image picker
           GestureDetector(
             onTap: _saving ? null : _showImageSourceSheet,
@@ -172,6 +202,7 @@ class _DatasetEditScreenState extends ConsumerState<DatasetEditScreen> {
             ),
           const SizedBox(height: 16),
 
+          // สลับชนิด โรคข้าว / ศัตรูพืช — เปลี่ยนชนิดแล้วต้องล้างป้ายเดิม เพราะชุดป้ายต่างกัน
           // Kind toggle
           const _FieldLabel('ประเภท'),
           const SizedBox(height: 8),
@@ -196,6 +227,7 @@ class _DatasetEditScreenState extends ConsumerState<DatasetEditScreen> {
           ),
           const SizedBox(height: 20),
 
+          // เลือกป้ายกำกับ (คลาส) ที่ถูกต้องของภาพนี้
           // Label chips
           const _FieldLabel('ป้ายกำกับ (class)'),
           const SizedBox(height: 8),
@@ -213,6 +245,7 @@ class _DatasetEditScreenState extends ConsumerState<DatasetEditScreen> {
           ),
           const SizedBox(height: 20),
 
+          // ช่องบันทึกเพิ่มเติม (ไม่บังคับ)
           // Note
           const _FieldLabel('บันทึกเพิ่มเติม (ไม่บังคับ)'),
           const SizedBox(height: 8),
@@ -226,6 +259,7 @@ class _DatasetEditScreenState extends ConsumerState<DatasetEditScreen> {
           ),
           const SizedBox(height: 28),
 
+          // ปุ่มบันทึก: ปิดใช้งานถ้ายังไม่เลือกป้ายหรือกำลังบันทึก และแสดงวงโหลดระหว่างบันทึก
           ElevatedButton.icon(
             onPressed: (_labelId == null || _saving) ? null : _save,
             icon: _saving
@@ -247,6 +281,7 @@ class _DatasetEditScreenState extends ConsumerState<DatasetEditScreen> {
     );
   }
 
+  /// เปิด bottom sheet ให้เลือกว่าจะถ่ายรูปใหม่หรือเลือกจากคลังภาพ
   void _showImageSourceSheet() {
     showModalBottomSheet<void>(
       context: context,
@@ -277,6 +312,7 @@ class _DatasetEditScreenState extends ConsumerState<DatasetEditScreen> {
   }
 }
 
+/// ป้ายหัวข้อของแต่ละช่องในฟอร์ม
 class _FieldLabel extends StatelessWidget {
   final String text;
   const _FieldLabel(this.text);

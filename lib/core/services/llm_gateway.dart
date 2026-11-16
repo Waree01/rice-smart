@@ -1,3 +1,12 @@
+// ============================================================
+// llm_gateway.dart
+// ------------------------------------------------------------
+// ไฟล์นี้ทำอะไร: เป็น "ประตูกลาง" (gateway) ที่ส่งข้อความแชตของพัสดีไปยังผู้ให้บริการ LLM
+// หลายราย (Claude, GPT, Gemini, Typhoon) โดยแปลงประวัติแชตให้เป็นรูปแบบ API ของแต่ละเจ้า
+// และดึงข้อความตอบกลับออกมา หากเจ้าหลักล้มเหลวจะ fail-over ไปเจ้าถัดไปตามลำดับความสำคัญ
+// ถูกเรียกจากชั้น provider/controller ของแชตบอท (หลังที่ RagService ดึงบริบทมาแล้ว)
+// และเก็บสถิติการเรียก/ความหน่วงของแต่ละเจ้าไว้แสดงใน UI
+// ============================================================
 import 'package:dio/dio.dart';
 import 'package:logger/logger.dart';
 
@@ -15,8 +24,13 @@ import '../../models/chat_message.dart';
 /// Provider priority (default): `typhoon → claude → gemini → gpt`.
 /// Typhoon is preferred because it is Thai-native; the others cover
 /// fallback and cross-provider research for the thesis.
+/// คลาสหลักของ gateway: เลือก provider, ประกอบ system prompt, เรียก API และทำ fail-over
+/// ถูกสร้างแบบฉีด [Dio]/[Logger] ได้ เพื่อให้ทดสอบ (mock) ง่าย
 class LlmGateway {
+  /// ไคลเอนต์ HTTP ที่ใช้เรียก REST API ของทุก provider
   final Dio _dio;
+
+  /// ตัวบันทึก log สำหรับดูว่าเรียกเจ้าไหนและล้มเหลวเพราะอะไร
   final Logger _logger;
 
   /// Stats for each provider — exposed so the UI can render a tiny
@@ -32,6 +46,8 @@ class LlmGateway {
         _logger = logger ?? Logger();
 
   // ── Provider catalogue ────────────────────────────────────────────
+  /// ตารางค่าคอนฟิกของแต่ละ provider (key = id ภายใน เช่น "claude")
+  /// เก็บ base URL, ชื่อโมเดล และ endpoint ไว้ที่เดียวเพื่อแก้ไขง่าย
   static const Map<String, _LlmConfig> _providers = {
     'claude': _LlmConfig(
       displayName: 'Claude',
@@ -60,6 +76,7 @@ class LlmGateway {
   };
 
   /// Pasadee persona — injected as the system prompt on every turn.
+  /// (ข้อความด้านล่างคือบุคลิกและข้อจำกัดของพัสดี ถูกส่งเป็น system prompt ทุกครั้ง)
   static const String pasadeeSystemPrompt = '''
 คุณคือ "พัสดี" (Pasadee) ผู้ช่วยเกษตรกรชาวนาไทยในแอป RiceSmart
 บุคลิก: ชาวนาไทยที่มีประสบการณ์สูง พูดจาเป็นกันเอง ใช้ภาษาที่เข้าใจง่าย ผสมภูมิปัญญาพื้นบ้านกับเทคโนโลยีสมัยใหม่
@@ -73,6 +90,7 @@ class LlmGateway {
 ''';
 
   /// Public provider metadata (id → display name / model).
+  /// (ใช้แสดงรายชื่อ provider ในหน้าตั้งค่า โดยไม่เปิดเผยรายละเอียดภายใน)
   static List<LlmProviderInfo> get providers => _providers.entries
       .map(
         (e) => LlmProviderInfo(
@@ -84,6 +102,7 @@ class LlmGateway {
       .toList();
 
   /// Default priority ordering used by fail-over.
+  /// ลำดับความสำคัญของ provider: Typhoon ก่อนเพราะรองรับภาษาไทยโดยกำเนิด
   static const List<String> _defaultPriority = [
     'typhoon',
     'claude',
@@ -92,6 +111,7 @@ class LlmGateway {
   ];
 
   /// Returns the ordered list of providers to try, starting with [primary].
+  /// (คืนลำดับ provider ที่จะลอง โดยเอา [primary] ขึ้นก่อนแล้วตามด้วยที่เหลือตามลำดับปกติ)
   List<String> getFallbackOrder(String primary) {
     if (!_providers.containsKey(primary)) {
       throw ArgumentError('Unknown LLM provider: $primary');
@@ -110,6 +130,7 @@ class LlmGateway {
   /// [systemPromptSuffix] is appended to the core Pasadee persona — use
   /// it to inject RAG context, user profile, or anything that changes
   /// per-turn.
+  /// (เมธอดหลักที่ UI/controller เรียกเมื่อผู้ใช้ส่งข้อความหนึ่งรอบ)
   Future<LlmResponse> sendMessage({
     required String userMessage,
     required String preferredProvider,
@@ -123,6 +144,7 @@ class LlmGateway {
     final systemPrompt = _composeSystemPrompt(systemPromptSuffix);
 
     for (final provider in order) {
+      // วนลองตามลำดับ fail-over: ข้าม provider ที่ไม่มี API key
       final apiKey = apiKeys[provider]?.trim();
       if (apiKey == null || apiKey.isEmpty) {
         _logger.d('Skipping $provider — no API key configured');
@@ -131,6 +153,7 @@ class LlmGateway {
       try {
         _logger.i('Pasadee → $provider (${_providers[provider]!.model})');
         final stopwatch = Stopwatch()..start();
+        // เรียก API ของผู้ให้บริการ LLM แล้วจับเวลาเพื่อบันทึกสถิติ
         final reply = await _dispatch(
           provider: provider,
           apiKey: apiKey,
@@ -146,6 +169,7 @@ class LlmGateway {
           provider: provider,
           latencyMs: stopwatch.elapsedMilliseconds,
         );
+        // ล้มเหลว: นับสถิติ แล้วไปลอง provider ถัดไป
       } catch (e, s) {
         usage[provider]!.failure++;
         // Surface the API response body for easier debugging — Dio
@@ -163,6 +187,7 @@ class LlmGateway {
       }
     }
 
+    // ถ้าวนครบทุกเจ้าแล้วยังไม่สำเร็จ ให้โยนข้อผิดพลาดพร้อมสาเหตุล่าสุด
     throw LlmGatewayException(
       'ทุก LLM provider ตอบไม่ได้ในตอนนี้ ลองใหม่อีกครั้งครับ',
       cause: lastError,
@@ -170,11 +195,13 @@ class LlmGateway {
     );
   }
 
+  /// ต่อท้าย system prompt หลักด้วยข้อความเสริม (เช่น บริบท RAG) ถ้ามี
   String _composeSystemPrompt(String? suffix) {
     if (suffix == null || suffix.trim().isEmpty) return pasadeeSystemPrompt;
     return '$pasadeeSystemPrompt\n\n$suffix';
   }
 
+  /// เลือกฟังก์ชัน adapter ตาม id ของ provider (ตัวกระจายงาน)
   Future<String> _dispatch({
     required String provider,
     required String apiKey,
@@ -202,6 +229,7 @@ class LlmGateway {
   // expected schema, calls the REST endpoint, and pulls the reply back
   // out. We keep timeouts tight so fail-over is snappy.
 
+  /// เรียก Anthropic Messages API: system prompt แยกเป็นฟิลด์ `system` ต่างจากเจ้าอื่น
   Future<String> _callClaude(
     String apiKey,
     String userMessage,
@@ -246,6 +274,7 @@ class LlmGateway {
     throw const LlmGatewayException('Claude ตอบกลับโดยไม่มีเนื้อหา');
   }
 
+  /// เรียก OpenAI Chat Completions: system prompt เป็นข้อความแรกใน `messages`
   Future<String> _callOpenAi(
     String apiKey,
     String userMessage,
@@ -291,6 +320,7 @@ class LlmGateway {
     throw const LlmGatewayException('OpenAI ตอบกลับโดยไม่มีเนื้อหา');
   }
 
+  /// เรียก Gemini generateContent: ใช้ role "model" แทน "assistant" และส่ง key ทาง query string
   Future<String> _callGemini(
     String apiKey,
     String userMessage,
@@ -351,6 +381,7 @@ class LlmGateway {
   }
 
   /// Typhoon speaks OpenAI-compatible chat completions.
+  /// (Typhoon ใช้รูปแบบเดียวกับ OpenAI จึงโครงสร้างโค้ดคล้าย _callOpenAi)
   Future<String> _callTyphoon(
     String apiKey,
     String userMessage,
@@ -398,6 +429,7 @@ class LlmGateway {
 }
 
 /// Successful reply from the gateway.
+/// ผลลัพธ์สำเร็จจาก gateway: ข้อความตอบ, provider ที่ตอบ และเวลาที่ใช้ (มิลลิวินาที)
 class LlmResponse {
   final String content;
   final String provider;
@@ -410,6 +442,7 @@ class LlmResponse {
 }
 
 /// Lightweight metadata about a provider for the settings UI.
+/// ข้อมูลสาธารณะของ provider (id, ชื่อที่แสดง, โมเดล) สำหรับหน้าตั้งค่า
 class LlmProviderInfo {
   final String id;
   final String displayName;
@@ -422,12 +455,14 @@ class LlmProviderInfo {
 }
 
 /// Rolling usage stats per provider — surfaced in the debug/settings UI.
+/// ตัวนับจำนวนครั้งสำเร็จ/ล้มเหลว และความหน่วงล่าสุดของแต่ละ provider
 class LlmUsage {
   int success = 0;
   int failure = 0;
   int lastLatencyMs = 0;
 }
 
+/// ข้อผิดพลาดของ gateway (เช่น ทุก provider ล้มเหลว) พร้อมเก็บสาเหตุและ stack trace เดิมไว้
 class LlmGatewayException implements Exception {
   final String message;
   final Object? cause;
@@ -439,6 +474,7 @@ class LlmGatewayException implements Exception {
       'LlmGatewayException: $message${cause != null ? ' (cause: $cause)' : ''}';
 }
 
+/// ค่าคอนฟิกคงที่ของ provider หนึ่งราย (ใช้ภายในไฟล์นี้เท่านั้น)
 class _LlmConfig {
   final String displayName;
   final String baseUrl;

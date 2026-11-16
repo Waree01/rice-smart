@@ -1,7 +1,19 @@
+// ============================================================
+// models/chat_message.dart
+// ------------------------------------------------------------
+// โมเดลข้อความแชทระหว่างผู้ใช้กับพัสดี (ChatMessage) และบทบาทของผู้พูด
+// ใช้ในหน้าแชทบอทและ provider ของแชท รองรับสถานะกำลังโหลด/ผิดพลาด
+// และบันทึกเป็น JSON เพื่อเก็บประวัติการสนทนา
+// ============================================================
+
 /// Roles in a Pasadee chat turn.
+///
+/// (ภาษาไทย) user = ผู้ใช้, assistant = พัสดี (AI), system = คำสั่งระบบ
 enum ChatRole { user, assistant, system }
 
 /// A single turn in a Pasadee conversation.
+///
+/// (ภาษาไทย) ข้อความหนึ่งรอบในบทสนทนา มี id, ผู้พูด, เนื้อหา, เวลา และสถานะต่างๆ
 class ChatMessage {
   final String id;
   final ChatRole role;
@@ -27,6 +39,7 @@ class ChatMessage {
     this.isError = false,
   });
 
+  /// สำเนาที่แก้ได้เฉพาะเนื้อหา/สถานะ/ผู้ให้บริการ — ใช้อัปเดตข้อความเดิมระหว่างสตรีมคำตอบจาก LLM
   ChatMessage copyWith({
     String? content,
     bool? isLoading,
@@ -44,6 +57,7 @@ class ChatMessage {
     );
   }
 
+  /// แปลงเป็น JSON เพื่อบันทึก (ไม่เก็บ isLoading เพราะเป็นสถานะชั่วคราว)
   Map<String, dynamic> toJson() => {
         'id': id,
         'role': role.name,
@@ -53,6 +67,7 @@ class ChatMessage {
         'isError': isError,
       };
 
+  /// สร้างอ็อบเจกต์จาก JSON ที่เคยบันทึกไว้ — ใส่ค่าเริ่มต้นเมื่อฟิลด์ขาดหาย เพื่อรองรับข้อมูลรุ่นเก่า
   factory ChatMessage.fromJson(Map<String, dynamic> json) => ChatMessage(
         id: json['id'] as String,
         role: ChatRole.values.firstWhere(

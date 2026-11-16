@@ -9,12 +9,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Firebase backend: Firestore (`users`, `reports`, `clusters`, `alerts`), Firebase Auth (email/password, admin custom claim), Cloud Messaging topics per geohash-4 cell, Cloud Functions v2 (`onReportWritten` clustering with anchor-cell rule, `onAlertCreated` FCM fan-out, `expireStale`, `setAdminRole`) — see `docs/BACKEND_DESIGN.md`
+- Real sign-up / sign-in / password reset and admin login verified by token claim
+- GPS capture on profile setup; only a geohash-5 cell leaves the device
+- Real outbreak surveillance map (flutter_map + OpenStreetMap) with per-cluster circles
+- Location-filtered outbreak banner and notification inbox for farmers
+- Firestore security rules, composite indexes, emulator config and `docs/FIREBASE_SETUP.md`
+
 - Comprehensive unit tests for AI/ML services (RAG, embedding, benchmark, multimodal vision, voice)
 - Extended LLM gateway test coverage with 15+ new test cases
 - Artifact auto-cleanup workflow triggered on PR close
 
 ### Changed
 
+- Outbreak reports, clusters and alerts moved from SharedPreferences to Firestore; demo seeds for reports removed
+- Hard-coded admin access code removed; admin role now requires a server-side custom claim
+- Dropped unused Hive init; stale weather/yield tests removed
 - Raised CI test coverage threshold from 15% to 80%
 - Improved multimodal vision service: provider validation before file I/O
 

@@ -1,3 +1,10 @@
+// ============================================================
+// disease_result_card.dart
+// ------------------------------------------------------------
+// ไฟล์นี้ทำอะไร: วิดเจ็ตการ์ดแสดงผลวินิจฉัยโรคข้าวหลังโมเดลทำงานเสร็จ: รูปที่ถ่าย, ป้ายความรุนแรง+ความมั่นใจ,
+//             ชื่อโรค (ไทย/อังกฤษ), คำแนะนำ, รายละเอียด, ส่วนขอความเห็นที่สองจากคลาวด์ (เมื่อมั่นใจต่ำ)
+//             และปุ่มถ่ายใหม่/ถามพัสดี ถูกเรียกใช้จาก DiseaseDetectionScreen
+// ============================================================
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -7,9 +14,16 @@ import '../../../models/disease_result.dart';
 import 'cloud_second_opinion.dart';
 
 /// Result card shown after a successful disease inference.
+///
+/// เป็น StatelessWidget ล้วน ๆ รับข้อมูลและ callback จากหน้าจอแม่ (ไม่ยุ่งกับ state เอง)
 class DiseaseResultCard extends StatelessWidget {
+  /// ผลวินิจฉัยที่จะแสดง
   final DiseaseResult result;
+
+  /// callback เมื่อกด "ถ่ายใหม่"
   final VoidCallback onRetry;
+
+  /// callback เมื่อกด "ถามพัสดี" (ไปหน้าแชทพร้อมสรุปผล)
   final VoidCallback onAskPasadee;
 
   const DiseaseResultCard({
@@ -20,6 +34,7 @@ class DiseaseResultCard extends StatelessWidget {
   });
 
   /// Map severity to soft fill / ink token pair.
+  /// ระดับต่ำ = เขียว, กลาง = เหลืองอำพัน, สูง/วิกฤต = แดง (ใช้กับป้ายความรุนแรง)
   (Color fill, Color ink) get _severityTokens {
     switch (result.severity) {
       case DiseaseSeverity.low:
@@ -32,6 +47,7 @@ class DiseaseResultCard extends StatelessWidget {
     }
   }
 
+  // สร้างการ์ดผล: คำนวณเปอร์เซ็นต์ความมั่นใจและสีป้ายก่อน แล้วเรียงส่วนต่าง ๆ ลงคอลัมน์
   @override
   Widget build(BuildContext context) {
     final confidencePct = (result.confidence * 100).toStringAsFixed(0);
@@ -43,6 +59,7 @@ class DiseaseResultCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // ── Captured image (or placeholder) ──────────────────────────────
+          // ถ้ามีรูปให้แสดงรูปจริง ถ้าไม่มีหรือโหลดไม่ได้ให้ใช้ placeholder
           if (result.imagePath != null)
             ClipRRect(
               borderRadius: BorderRadius.circular(12),
@@ -59,6 +76,7 @@ class DiseaseResultCard extends StatelessWidget {
           const SizedBox(height: 16),
 
           // ── Flat result card ──────────────────────────────────────────────
+          // กล่องผลลัพธ์หลัก: ป้ายความรุนแรง, ชื่อโรค, คำแนะนำ และรายละเอียด
           Container(
             decoration: BoxDecoration(
               color: AppColors.surface,
@@ -111,6 +129,7 @@ class DiseaseResultCard extends StatelessWidget {
                 const Divider(height: 24),
 
                 // Recommendation row
+                // (คำแนะนำสั้น ๆ จากฐานความรู้ ว่าเกษตรกรควรทำอะไร)
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -133,6 +152,7 @@ class DiseaseResultCard extends StatelessWidget {
                   ],
                 ),
 
+                // รายละเอียดเพิ่มเติม (เชื้อก่อโรค/อาการ/การป้องกัน) แสดงเมื่อมีข้อมูลเท่านั้น
                 if (result.details != null) ...[
                   const SizedBox(height: 16),
                   Text(
@@ -148,6 +168,7 @@ class DiseaseResultCard extends StatelessWidget {
           ),
 
           // ── Cloud second opinion (low-confidence only) ────────────────────
+          // แสดงเฉพาะเมื่อมีรูปและโมเดลมั่นใจ < 75% เพื่อเปิดทางให้ตรวจซ้ำด้วย LLM บนคลาวด์
           if (result.imagePath != null && result.confidence < 0.75) ...[
             const SizedBox(height: 16),
             CloudSecondOpinion(imagePath: result.imagePath!),
@@ -156,6 +177,7 @@ class DiseaseResultCard extends StatelessWidget {
           const SizedBox(height: 16),
 
           // ── Action button row ─────────────────────────────────────────────
+          // ปุ่มถ่ายใหม่ (ล้างผล) และถามพัสดี (ส่งต่อไปแชทบอท)
           Row(
             children: [
               Expanded(
@@ -182,6 +204,8 @@ class DiseaseResultCard extends StatelessWidget {
 }
 
 /// Placeholder shown when no captured image is available or fails to load.
+///
+/// ใช้กรอบสีเขียวพร้อมไอคอนใบไม้แทนรูปจริง
 class _ImagePlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {

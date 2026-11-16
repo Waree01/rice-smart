@@ -1,3 +1,11 @@
+// ============================================================
+// config/env.dart
+// ------------------------------------------------------------
+// ตัวอ่านค่าตั้งค่าสภาพแวดล้อม (environment) เช่น API key ของ LLM แต่ละเจ้า, TMD, HuggingFace
+// จากไฟล์ .env ผ่านแพ็กเกจ flutter_dotenv ใช้โดยชั้น service/gateway ของแชทบอท
+// และ main.dart; ถ้าไม่มีคีย์จะคืนสตริงว่าง เพื่อให้แอปทำงานต่อได้แบบลดความสามารถ
+// ============================================================
+
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 /// Runtime environment — loads secrets from an asset-bundled `.env` file.
@@ -13,7 +21,9 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 ///   inject them at build time, or route LLM calls through a backend
 ///   proxy so the client never holds provider keys.
 /// * Treat API keys as semi-public — rotate on any suspected leak.
+// abstract: ป้องกันการสร้างอินสแตนซ์ — ใช้เป็นกลุ่ม static เท่านั้น
 abstract class Env {
+  /// ธงกันโหลดซ้ำ — ทำให้ load() เรียกกี่ครั้งก็ปลอดภัย
   static bool _loaded = false;
 
   /// Loads environment variables. Tries `.env` first (developer local
@@ -21,6 +31,7 @@ abstract class Env {
   /// empty values). Safe to call multiple times.
   static Future<void> load() async {
     if (_loaded) return;
+    // ลองโหลด .env (ของนักพัฒนา) ก่อน ถ้าไม่มีค่อยถอยไปใช้ .env.example
     for (final candidate in const ['.env', '.env.example']) {
       try {
         await dotenv.load(fileName: candidate);
@@ -32,8 +43,10 @@ abstract class Env {
     _loaded = true;
   }
 
+  /// อ่านค่าตาม key; ถ้าไม่มีให้คืน '' (ไม่ throw) เพื่อให้แอปไม่ล่มเมื่อขาดคีย์
   static String _get(String key) => dotenv.maybeGet(key) ?? '';
 
+  // คีย์ของผู้ให้บริการแต่ละราย อ่านจาก .env ตามชื่อตัวแปร
   static String get claudeApiKey => _get('CLAUDE_API_KEY');
   static String get openaiApiKey => _get('OPENAI_API_KEY');
   static String get geminiApiKey => _get('GEMINI_API_KEY');
@@ -45,6 +58,8 @@ abstract class Env {
   static bool get isLoaded => _loaded;
 
   /// Map of provider id → api key. Used by `LlmGateway.sendMessage`.
+  ///
+  /// (ภาษาไทย) แผนที่ id ผู้ให้บริการ -> API key ให้ LlmGateway เลือกใช้ตามโมเดลที่ผู้ใช้ตั้งไว้
   static Map<String, String> get providerKeys => {
         'claude': claudeApiKey,
         'gpt': openaiApiKey,

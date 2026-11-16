@@ -1,3 +1,11 @@
+// ============================================================
+// data_labeling_screen.dart
+// ------------------------------------------------------------
+// ไฟล์นี้ทำอะไร: หน้าติดป้ายข้อมูลแบบ active learning: ไล่ดูภาพที่ AI ไม่มั่นใจทีละภาพ แล้วแอดมินยืนยันหรือแก้ป้ายที่ถูกต้อง
+// บันทึกผ่าน ReviewQueueService (ผ่าน admin_providers.dart) คู่ (ภาพ, ป้าย) ที่ได้จะไปเป็นข้อมูลเทรนรอบถัดไป
+// เปิดมาจากหน้าคิวรอตรวจสอบ (review_queue_screen.dart) หรือเมนูในแดชบอร์ด
+// ============================================================
+
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -14,6 +22,7 @@ import '../providers/admin_providers.dart';
 /// Walks the admin through each pending low-confidence sample. Confirming
 /// or correcting the label feeds the corrected (image, label) pair back
 /// as training data for the next model revision.
+/// เป็น StatefulWidget เพราะต้องจำตำแหน่งภาพปัจจุบัน/ป้ายที่เลือกระหว่างไล่คิว
 class DataLabelingScreen extends ConsumerStatefulWidget {
   const DataLabelingScreen({super.key});
 
@@ -21,11 +30,21 @@ class DataLabelingScreen extends ConsumerStatefulWidget {
   ConsumerState<DataLabelingScreen> createState() => _DataLabelingScreenState();
 }
 
+/// state ของหน้าติดป้าย: โหลดคิวครั้งเดียวแล้วไล่ด้วย [_index]
 class _DataLabelingScreenState extends ConsumerState<DataLabelingScreen> {
+  /// คิวตัวอย่างที่รอติดป้าย (snapshot ตอนเปิดหน้า)
   List<ReviewSample> _queue = [];
+
+  /// ตำแหน่งภาพที่กำลังดูอยู่ในคิว
   int _index = 0;
+
+  /// จำนวนภาพทั้งหมดตอนเริ่ม ใช้แสดง "ลำดับ/ทั้งหมด" และข้อความตอนจบ
   int _total = 0;
+
+  /// id ป้ายที่แอดมินเลือกอยู่ (เริ่มต้น = ที่ AI ทาย เพื่อให้กดยืนยันได้เร็ว)
   String? _selected;
+
+  /// true ระหว่างโหลดคิวครั้งแรก
   bool _loading = true;
 
   @override
@@ -34,8 +53,10 @@ class _DataLabelingScreenState extends ConsumerState<DataLabelingScreen> {
     _load();
   }
 
+  /// ดึงคิวที่รอตรวจจาก service แล้วรีเซ็ตตัวนับ/ป้ายเริ่มต้น
   Future<void> _load() async {
     final queue = await ref.read(reviewQueueServiceProvider).pending();
+    // กันเรียก setState หลังหน้าถูกปิดไปแล้วระหว่างรอ await
     if (!mounted) return;
     setState(() {
       _queue = queue;
@@ -46,8 +67,10 @@ class _DataLabelingScreenState extends ConsumerState<DataLabelingScreen> {
     });
   }
 
+  /// ตัวอย่างปัจจุบัน หรือ null เมื่อไล่ครบคิวแล้ว
   ReviewSample? get _current => _index < _queue.length ? _queue[_index] : null;
 
+  /// ไปภาพถัดไป และตั้งป้ายเริ่มต้นเป็นที่ AI ทายของภาพนั้น
   void _advance() {
     setState(() {
       _index++;
@@ -55,14 +78,17 @@ class _DataLabelingScreenState extends ConsumerState<DataLabelingScreen> {
     });
   }
 
+  /// กดยืนยัน -> บันทึกป้ายที่เลือกผ่าน ReviewQueueService แล้วรีเฟรชข้อมูลแอดมิน
   Future<void> _confirm() async {
     final sample = _current;
+    // ต้องมีทั้งภาพและป้ายที่เลือก ถึงจะบันทึกได้
     if (sample == null || _selected == null) return;
     await ref.read(reviewQueueServiceProvider).label(sample.id, _selected!);
     refreshAdmin(ref);
     _advance();
   }
 
+  /// กดข้าม -> ทำเครื่องหมายข้ามภาพนี้ (ไม่ติดป้าย) แล้วไปภาพถัดไป
   Future<void> _skip() async {
     final sample = _current;
     if (sample == null) return;
@@ -76,6 +102,7 @@ class _DataLabelingScreenState extends ConsumerState<DataLabelingScreen> {
     final sample = _current;
     return Scaffold(
       appBar: AppBar(
+        // ส่วนหัว: ปุ่มย้อนกลับแดชบอร์ด + ตัวนับ "ลำดับ/ทั้งหมด"
         title: const Text('ติดป้ายข้อมูล'),
         backgroundColor: AppColors.adminPrimary,
         foregroundColor: Colors.white,
@@ -96,6 +123,7 @@ class _DataLabelingScreenState extends ConsumerState<DataLabelingScreen> {
             ),
         ],
       ),
+      // เนื้อหา: กำลังโหลด / ครบทุกภาพแล้ว (_Done) / กำลังติดป้าย (_LabelingBody)
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : sample == null
@@ -111,6 +139,8 @@ class _DataLabelingScreenState extends ConsumerState<DataLabelingScreen> {
   }
 }
 
+/// เนื้อหาหลักตอนติดป้าย: ภาพ, สิ่งที่ AI ทาย, ตัวเลือกป้าย, ปุ่มข้าม/ยืนยัน
+/// เป็น StatelessWidget รับค่า/callback จากหน้าแม่ทั้งหมด
 class _LabelingBody extends StatelessWidget {
   final ReviewSample sample;
   final String? selected;
@@ -128,8 +158,10 @@ class _LabelingBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // ตัวเลือกป้าย: ใช้รายชื่อคลาสมาตรฐานตามชนิด (โรค หรือ ศัตรูพืช) ให้ตรงกับที่โมเดลรู้จัก
     final labels = CanonicalLabels.forKind(isPest: sample.isPest);
     final path = sample.imagePath;
+    // ถ้าไม่มีไฟล์ภาพ (เช่นข้อมูลตัวอย่างจำลอง) จะแสดงกล่องสีเข้มพร้อมไอคอนแทน
     final hasImage = path != null && File(path).existsSync();
 
     return SafeArea(
@@ -138,6 +170,7 @@ class _LabelingBody extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // ส่วนภาพตัวอย่าง
             // Image / dark placeholder
             ClipRRect(
               borderRadius: BorderRadius.circular(12),
@@ -161,6 +194,7 @@ class _LabelingBody extends StatelessWidget {
                     ),
             ),
             const SizedBox(height: 16),
+            // แสดงสิ่งที่ AI ทายพร้อมความมั่นใจ (%)
             // AI guess line
             RichText(
               text: TextSpan(
@@ -179,6 +213,7 @@ class _LabelingBody extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
+            // ส่วนเลือกป้ายที่ถูกต้อง: chip ทุกคลาส กดเลือกได้ครั้งละหนึ่ง
             // Label section header
             const Text(
               'ป้ายที่ถูกต้อง',
@@ -200,6 +235,7 @@ class _LabelingBody extends StatelessWidget {
                   ),
               ],
             ),
+            // แถวปุ่มล่าง: ข้าม (ไม่ติดป้าย) / ยืนยัน (ปิดใช้งานถ้ายังไม่เลือกป้าย)
             const Spacer(),
             Row(
               children: [
@@ -227,6 +263,7 @@ class _LabelingBody extends StatelessWidget {
   }
 }
 
+/// chip ป้ายหนึ่งตัว: สีเขียวเต็มเมื่อถูกเลือก ขอบเทาเมื่อไม่ถูกเลือก
 class _LabelChip extends StatelessWidget {
   final String label;
   final bool selected;
@@ -262,6 +299,7 @@ class _LabelChip extends StatelessWidget {
   }
 }
 
+/// หน้าจอตอนไม่เหลือภาพให้ติดป้าย (labeled = 0 คือคิวว่างตั้งแต่แรก) พร้อมปุ่มกลับแดชบอร์ด
 class _Done extends StatelessWidget {
   final int labeled;
   const _Done({required this.labeled});

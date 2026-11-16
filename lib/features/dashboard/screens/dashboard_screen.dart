@@ -1,3 +1,11 @@
+// ============================================================
+// dashboard_screen.dart
+// ------------------------------------------------------------
+// ไฟล์นี้ทำอะไร: หน้าหลัก (Dashboard) ของแอป RiceSmart: ส่วนหัวทักทายพร้อมปุ่มประวัติ/แจ้งเตือน/ตั้งค่า,
+//             แบนเนอร์เตือนโรคระบาดล่าสุด และเมนูหลัก 4 อย่าง (โรคข้าว, ศัตรูพืช, แชทพัสดี, ชุมชน)
+//             ใช้ Riverpod อ่านโปรไฟล์/แจ้งเตือน และ go_router นำทางไปหน้าต่าง ๆ
+//             รวมถึงเช็กว่าเคยผ่านหน้า onboarding แล้วหรือยัง
+// ============================================================
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -13,6 +21,8 @@ import '../../profile/providers/profile_providers.dart';
 /// Home dashboard (mockup screens 3 & 13) — greeting app bar, an active
 /// outbreak banner, and the primary feature tiles, with a bottom
 /// navigation bar.
+///
+/// เป็น ConsumerStatefulWidget เพราะต้องตรวจ onboarding ใน initState
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
 
@@ -20,24 +30,29 @@ class DashboardScreen extends ConsumerStatefulWidget {
   ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
 }
 
+/// state ของหน้า Dashboard
 class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   @override
   void initState() {
     super.initState();
+    // หลังเฟรมแรก ตรวจว่าต้องพาไปหน้า onboarding หรือไม่
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkOnboarding());
   }
 
+  /// อ่านค่าจาก SharedPreferences ว่าเคยทำ onboarding แล้วหรือยัง ถ้ายังให้ไปหน้า /onboarding
   Future<void> _checkOnboarding() async {
     final prefs = await SharedPreferences.getInstance();
     final done = prefs.getBool(AppConstants.onboardingKey) ?? false;
+    // หน้าจออาจถูกปิดระหว่างรอ async จึงต้องเช็ก mounted ก่อนใช้ context
     if (!mounted) return;
     if (!done) context.go('/onboarding');
   }
 
   @override
   Widget build(BuildContext context) {
+    // ดึงข้อมูลที่หน้านี้ต้องใช้: โปรไฟล์ (ชื่อ), แจ้งเตือนที่ใช้งาน, จำนวนที่ยังไม่อ่าน
     final profile = ref.watch(profileControllerProvider);
-    final alerts = ref.watch(activeAlertsProvider);
+    final alerts = ref.watch(farmerAlertsProvider);
     final unread = ref.watch(unreadAlertCountProvider).valueOrNull ?? 0;
     final name = profile?.name ?? 'ชาวนา';
 
@@ -45,6 +60,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       backgroundColor: AppColors.background,
       body: Column(
         children: [
+          // ส่วนหัวสีเขียว: ทักทายชื่อผู้ใช้ และปุ่มลัดไปหน้าประวัติ/แจ้งเตือน/ตั้งค่า
           _HeroHeader(
             name: name,
             unreadCount: unread,
@@ -56,6 +72,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
               children: [
+                // แสดงเฉพาะประกาศเตือนล่าสุดหนึ่งรายการเป็นแบนเนอร์ (ถ้ามี)
                 ...alerts.maybeWhen(
                   data: (list) => list
                       .take(1)
@@ -68,6 +85,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       .toList(),
                   orElse: () => const [],
                 ),
+                // เมนูหลักแบบตาราง 2 คอลัมน์ แต่ละช่องพาไปฟีเจอร์ต่าง ๆ
                 const _SectionLabel('เมนูหลัก'),
                 const SizedBox(height: 12),
                 GridView.count(
@@ -117,6 +135,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           ),
         ],
       ),
+      // แถบนำทางล่าง: หน้าหลัก / ชุมชน / โปรไฟล์ (index 0 คือหน้านี้)
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: 0,
         type: BottomNavigationBarType.fixed,
@@ -149,6 +168,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 /// Curved green gradient hero at the top of the home screen — holds the
 /// greeting row. Replaces the flat app bar for a more app-like,
 /// premium feel.
+///
+/// รับ callback จากหน้าแม่เพื่อให้ header ไม่ต้องรู้เรื่องการนำทางเอง
 class _HeroHeader extends StatelessWidget {
   final String name;
   final int unreadCount;
@@ -245,6 +266,7 @@ class _HeroHeader extends StatelessWidget {
   }
 }
 
+/// ปุ่มไอคอนทรงกลมโปร่งแสงบนส่วนหัว พร้อมตัวเลือกแสดงจำนวนแจ้งเตือน (badge)
 class _RoundIconButton extends StatelessWidget {
   final IconData icon;
   final String tooltip;
@@ -262,6 +284,7 @@ class _RoundIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // ตัวปุ่มพื้นฐาน
     final button = Material(
       color: Colors.white.withValues(alpha: 0.18),
       shape: const CircleBorder(),
@@ -272,6 +295,7 @@ class _RoundIconButton extends StatelessWidget {
       ),
     );
 
+    // ไม่มี badge -> ใช้ปุ่มเดิม ไม่งั้นซ้อนวงกลมแดงแสดงตัวเลขไว้มุมขวาบน (เกิน 9 แสดง "9+")
     if (badgeCount <= 0) return button;
 
     return Stack(
@@ -307,6 +331,8 @@ class _RoundIconButton extends StatelessWidget {
 }
 
 /// Small uppercase-ish section label above a group of cards.
+///
+/// ใช้หัวข้อกลุ่มเมนู เช่น "เมนูหลัก"
 class _SectionLabel extends StatelessWidget {
   final String text;
   const _SectionLabel(this.text);
@@ -326,6 +352,8 @@ class _SectionLabel extends StatelessWidget {
 
 /// Red outbreak banner (mockup screen 13) shown when an admin has
 /// broadcast a warning for the farmer's area.
+///
+/// แสดงชื่อโรค ข้อความเตือน พื้นที่ และเวลาที่ประกาศผ่านมา
 class _OutbreakBanner extends StatelessWidget {
   final OutbreakAlert alert;
   const _OutbreakBanner({required this.alert});
@@ -386,6 +414,7 @@ class _OutbreakBanner extends StatelessWidget {
     );
   }
 
+  /// แปลงเวลาเป็นข้อความสัมพัทธ์ (นาที/ชม.ที่แล้ว) เกิน 1 วันแสดงเป็นวันที่แบบไทย
   static String _ago(DateTime t) {
     final d = DateTime.now().difference(t);
     if (d.inMinutes < 60) return '${d.inMinutes} นาทีที่แล้ว';
@@ -394,6 +423,7 @@ class _OutbreakBanner extends StatelessWidget {
   }
 }
 
+/// ปุ่มเมนูฟีเจอร์แบบการ์ด: ไอคอนสี, ชื่อ และคำอธิบายสั้น แตะเพื่อเรียก [onTap]
 class _FeatureTile extends StatelessWidget {
   final IconData icon;
   final String title;

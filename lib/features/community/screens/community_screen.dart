@@ -1,3 +1,12 @@
+// ============================================================
+// community_screen.dart
+// ------------------------------------------------------------
+// ไฟล์นี้ทำอะไร: หน้าฟีด "ชุมชนชาวนา" แบบโซเชียล: ดูโพสต์ ไลก์ คอมเมนต์ แก้ไข/ลบโพสต์ของตัวเอง
+// ข้อมูลมาจาก feedPostsProvider (community_providers.dart) ซึ่งเก็บใน SQLite บนเครื่อง
+// ปุ่มโพสต์จะนำทางด้วย go_router ไปหน้า create_post_screen.dart
+// โพสต์ "ทางการ" คือประกาศจากผู้ดูแลระบบ (เช่น เตือนการระบาดที่ตรวจสอบแล้ว)
+// ============================================================
+
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -14,11 +23,13 @@ import '../providers/community_providers.dart';
 /// Community feed — farmers post freely (text + photo), like and comment,
 /// Facebook-style. Disease surveillance no longer lives here; it flows to
 /// the admin for verification and comes back as official announcements.
+/// หน้าจอหลักของชุมชน: รายการโพสต์แบบเลื่อน + ปุ่มลอยสำหรับสร้างโพสต์ + ดึงลงเพื่อรีเฟรช
 class CommunityScreen extends ConsumerWidget {
   const CommunityScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // watch ฟีด: ได้ AsyncValue จึงจัดการสถานะ data / loading / error ด้วย .when ด้านล่าง
     final posts = ref.watch(feedPostsProvider);
 
     return Scaffold(
@@ -35,6 +46,7 @@ class CommunityScreen extends ConsumerWidget {
           ),
         ],
       ),
+      // ปุ่มลอย "โพสต์" ไปหน้าสร้างโพสต์
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
@@ -42,6 +54,7 @@ class CommunityScreen extends ConsumerWidget {
         label: const Text('โพสต์'),
         onPressed: () => context.push('/community/new'),
       ),
+      // รายการโพสต์ ดึงลงเพื่อรีเฟรชได้ (invalidate = โหลดใหม่จากฐานข้อมูล)
       body: RefreshIndicator(
         onRefresh: () async => ref.invalidate(feedPostsProvider),
         child: posts.when(
@@ -65,12 +78,15 @@ class CommunityScreen extends ConsumerWidget {
   }
 }
 
+/// การ์ดโพสต์ใบเดียว: หัวผู้เขียน เนื้อหา รูป และปุ่มไลก์/คอมเมนต์
+/// โพสต์ทางการจะใช้กรอบและสีแดงเพื่อให้เด่น
 class _PostCard extends ConsumerWidget {
   final CommunityPost post;
   const _PostCard({required this.post});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // เจ้าของโพสต์ = ผู้ใช้ที่ล็อกอินอยู่ และไม่ใช่โพสต์ทางการ (มีสิทธิ์แก้ไข/ลบเฉพาะของตัวเอง)
     final official = post.isOfficial;
     final myId = ref.watch(profileControllerProvider)?.id;
     final isOwner = !official && myId != null && myId == post.authorId;
@@ -89,6 +105,7 @@ class _PostCard extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // แถวผู้เขียน: ไอคอน ชื่อ จังหวัด·เวลา ป้าย "ทางการ" และเมนูของเจ้าของโพสต์
             // Author row
             Row(
               children: [
@@ -182,6 +199,7 @@ class _PostCard extends ConsumerWidget {
               ),
             ],
             const Divider(height: 22),
+            // แถวปุ่มโต้ตอบ: ไลก์ (สลับสถานะแล้วโหลดฟีดใหม่) และเปิดแผ่นคอมเมนต์
             // Actions
             Row(
               children: [
@@ -213,6 +231,7 @@ class _PostCard extends ConsumerWidget {
     );
   }
 
+  /// เปิด bottom sheet แสดงคอมเมนต์ของโพสต์นี้
   void _openComments(BuildContext context, WidgetRef ref) {
     showModalBottomSheet<void>(
       context: context,
@@ -228,6 +247,7 @@ class _PostCard extends ConsumerWidget {
 
 /// Owner-only actions on a post: Edit (Update) and Delete against the
 /// SQLite-backed community feed.
+/// เมนู 3 จุดสำหรับเจ้าของโพสต์เท่านั้น: แก้ไข (Update) และลบ (Delete)
 class _PostMenu extends ConsumerWidget {
   final CommunityPost post;
   const _PostMenu({required this.post});
@@ -265,6 +285,7 @@ class _PostMenu extends ConsumerWidget {
     );
   }
 
+  /// เปิดกล่องโต้ตอบแก้ไขโพสต์
   Future<void> _edit(BuildContext context, WidgetRef ref) async {
     await showDialog<void>(
       context: context,
@@ -272,6 +293,7 @@ class _PostMenu extends ConsumerWidget {
     );
   }
 
+  /// ถามยืนยันก่อนลบโพสต์ ถ้ายืนยันจึงลบออกจากฐานข้อมูลแล้วโหลดฟีดใหม่
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -307,8 +329,13 @@ class _EditPostDialog extends ConsumerStatefulWidget {
 }
 
 class _EditPostDialogState extends ConsumerState<_EditPostDialog> {
+  /// เริ่มต้นช่องพิมพ์ด้วยข้อความเดิมของโพสต์
   late final _controller = TextEditingController(text: widget.post.text);
+
+  /// พาธรูปปัจจุบัน (ตั้งเป็น null เพื่อลบรูปออก)
   late String? _imagePath = widget.post.imagePath;
+
+  /// true ขณะกำลังบันทึกการแก้ไข
   bool _saving = false;
 
   @override
@@ -317,6 +344,7 @@ class _EditPostDialogState extends ConsumerState<_EditPostDialog> {
     super.dispose();
   }
 
+  /// เลือกรูปใหม่เพื่อแทนรูปเดิม (ย่อรูปกว้างไม่เกิน 1280px, คุณภาพ 85%)
   Future<void> _pickImage(ImageSource source) async {
     try {
       final file = await ImagePicker().pickImage(
@@ -334,6 +362,7 @@ class _EditPostDialogState extends ConsumerState<_EditPostDialog> {
     }
   }
 
+  /// บันทึกการแก้ไขผ่าน updatePost — ถ้าไม่มีรูปเหลือ (_imagePath == null) จะสั่งลบรูปเดิมด้วย removeImage
   Future<void> _save() async {
     final text = _controller.text.trim();
     if (text.isEmpty && _imagePath == null) return;
@@ -351,6 +380,7 @@ class _EditPostDialogState extends ConsumerState<_EditPostDialog> {
 
   @override
   Widget build(BuildContext context) {
+    // บันทึกได้เมื่อมีข้อความหรือรูปอย่างน้อยหนึ่งอย่าง
     final canSave = _controller.text.trim().isNotEmpty || _imagePath != null;
     return AlertDialog(
       title: const Text('แก้ไขโพสต์'),
@@ -450,6 +480,7 @@ class _EditPostDialogState extends ConsumerState<_EditPostDialog> {
   }
 }
 
+/// ปุ่มโต้ตอบขนาดเล็ก (ไอคอน + ตัวเลข) ใช้กับปุ่มไลก์และคอมเมนต์
 class _ActionButton extends StatelessWidget {
   final IconData icon;
   final Color color;
@@ -490,6 +521,7 @@ class _CommentSheet extends ConsumerStatefulWidget {
   ConsumerState<_CommentSheet> createState() => _CommentSheetState();
 }
 
+/// State ของแผ่นคอมเมนต์: เก็บช่องพิมพ์และสถานะกำลังส่ง
 class _CommentSheetState extends ConsumerState<_CommentSheet> {
   final _controller = TextEditingController();
   bool _sending = false;
@@ -500,6 +532,7 @@ class _CommentSheetState extends ConsumerState<_CommentSheet> {
     super.dispose();
   }
 
+  /// ส่งคอมเมนต์ใหม่ (กันส่งซ้ำด้วย _sending) แล้วโหลดฟีดใหม่เพื่ออัปเดตจำนวนคอมเมนต์
   Future<void> _send() async {
     final text = _controller.text.trim();
     if (text.isEmpty || _sending) return;
@@ -520,9 +553,11 @@ class _CommentSheetState extends ConsumerState<_CommentSheet> {
   @override
   Widget build(BuildContext context) {
     final comments = widget.post.comments;
+    // เว้นที่ด้านล่างเท่าความสูงคีย์บอร์ด เพื่อไม่ให้ช่องพิมพ์ถูกบัง
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     return Padding(
       padding: EdgeInsets.only(bottom: bottomInset),
+      // แผ่นที่ลากขยาย/ย่อได้ ประกอบด้วย: แถบจับ -> หัวข้อ -> รายการคอมเมนต์ -> ช่องเขียนคอมเมนต์
       child: DraggableScrollableSheet(
         expand: false,
         initialChildSize: 0.6,
@@ -598,6 +633,7 @@ class _CommentSheetState extends ConsumerState<_CommentSheet> {
                       },
                     ),
             ),
+            // ช่องเขียนความคิดเห็น + ปุ่มส่ง
             SafeArea(
               top: false,
               child: Padding(
@@ -642,6 +678,7 @@ class _CommentSheetState extends ConsumerState<_CommentSheet> {
   }
 }
 
+/// แสดงเมื่อยังไม่มีโพสต์ในชุมชนเลย (อยู่ใน ListView เพื่อให้ดึงรีเฟรชได้)
 class _Empty extends StatelessWidget {
   const _Empty();
   @override
@@ -663,6 +700,8 @@ class _Empty extends StatelessWidget {
   }
 }
 
+/// แปลงเวลาเป็นข้อความสัมพันธ์ เช่น "เมื่อสักครู่", "5 นาทีที่แล้ว"
+/// ถ้าเกิน 7 วันจะแสดงเป็นวันที่แบบไทย
 String _relativeTime(DateTime t) {
   final d = DateTime.now().difference(t);
   if (d.inMinutes < 1) return 'เมื่อสักครู่';

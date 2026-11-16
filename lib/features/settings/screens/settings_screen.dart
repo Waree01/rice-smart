@@ -1,3 +1,12 @@
+// ============================================================
+// settings_screen.dart
+// ------------------------------------------------------------
+// ไฟล์นี้ทำอะไร: หน้าตั้งค่าของแอป รวมลิงก์โปรไฟล์ ทางเข้า/ออกโหมดแอดมิน การเลือกผู้ให้บริการ LLM
+// ของพัสดี การเลือก embedding backend สำหรับ RAG ลิงก์งานวิจัย ข้อมูลเกี่ยวกับแอป และการออกจากระบบ
+// อ่านและเขียนสถานะผ่าน Riverpod provider (chatbot_providers, profile_providers)
+// ใช้ LlmGateway/EmbeddingService จากชั้น core และ go_router สำหรับการนำทาง
+// ============================================================
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/services/auth_service.dart';
 import '../../../core/services/embedding_service.dart';
 import '../../../core/services/llm_gateway.dart';
 import '../../../core/theme/app_colors.dart';
@@ -12,9 +22,13 @@ import '../../chatbot/providers/chatbot_providers.dart';
 import '../../profile/providers/profile_providers.dart';
 
 /// Settings screen — LLM preference, RAG backend, profile link, about.
+///
+/// หน้าตั้งค่าหลัก เป็น ConsumerWidget (ไม่มี state ภายใน) เพราะค่าทั้งหมดอยู่ใน provider.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
+  // ติดตามค่าจาก provider: LLM ที่เลือก, embedding backend, สถานะ RAG, โปรไฟล์ และสิทธิ์แอดมิน
+  // (หน้าจะ rebuild อัตโนมัติเมื่อค่าเหล่านี้เปลี่ยน)
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final preferred = ref.watch(preferredLlmProvider);
@@ -31,6 +45,7 @@ class SettingsScreen extends ConsumerWidget {
       ),
       body: ListView(
         children: [
+          // หมวดโปรไฟล์: ลิงก์ไปหน้าแก้ข้อมูลชาวนา (ใช้ปรับบริบทของพัสดี)
           const _SectionHeader(title: 'โปรไฟล์'),
           ListTile(
             leading: const Icon(
@@ -49,6 +64,7 @@ class SettingsScreen extends ConsumerWidget {
             onTap: () => context.push('/profile'),
           ),
           const Divider(),
+          // หมวดแอดมิน: ผู้ใช้ทั่วไปเห็นปุ่มเข้าสู่ระบบแอดมิน ส่วนแอดมินเห็นทางลัดแดชบอร์ดและปุ่มออกจากโหมด
           const _SectionHeader(title: 'เจ้าหน้าที่ / แอดมิน'),
           if (!isAdmin)
             ListTile(
@@ -67,6 +83,7 @@ class SettingsScreen extends ConsumerWidget {
               ),
               onTap: () => context.push('/admin/login'),
             ),
+          // เมนูสำหรับผู้ที่เป็นแอดมินแล้ว
           if (isAdmin) ...[
             ListTile(
               leading: const Icon(
@@ -92,12 +109,14 @@ class SettingsScreen extends ConsumerWidget {
                 'กลับไปเป็นผู้ใช้ทั่วไป',
                 style: TextStyle(color: AppColors.textMuted),
               ),
+              // ออกจากโหมดแอดมิน: ลดสิทธิ์กลับเป็น user
               onTap: () => ref
                   .read(profileControllerProvider.notifier)
                   .update(role: 'user'),
             ),
           ],
           const Divider(),
+          // หมวดเลือกผู้ให้บริการ LLM ของแชทบอทพัสดี สร้างตัวเลือกจากรายการ LlmGateway.providers
           const _SectionHeader(title: 'ผู้ช่วยของพัสดี (LLM)'),
           for (final p in LlmGateway.providers)
             RadioListTile<String>(
@@ -110,6 +129,7 @@ class SettingsScreen extends ConsumerWidget {
                 style: const TextStyle(color: AppColors.textMuted),
               ),
               activeColor: AppColors.primary,
+              // เมื่อเลือก provider ใหม่ ให้อัปเดต preferredLlmProvider
               // ignore: deprecated_member_use
               onChanged: (v) {
                 if (v != null) {
@@ -118,6 +138,7 @@ class SettingsScreen extends ConsumerWidget {
               },
             ),
           const Divider(),
+          // หมวด RAG: แสดงว่าดัชนีค้นหาความรู้พร้อมหรือยัง และให้สลับ embedding backend (ใช้เปรียบเทียบในงานวิจัย)
           const _SectionHeader(title: 'RAG Embedding Backend'),
           ListTile(
             leading: Icon(
@@ -134,6 +155,7 @@ class SettingsScreen extends ConsumerWidget {
               style: TextStyle(color: AppColors.textMuted),
             ),
           ),
+          // ตัวเลือก WangchanBERTa (โมเดลภาษาไทยผ่าน HuggingFace)
           RadioListTile<EmbeddingBackend>(
             value: EmbeddingBackend.wangchanberta,
             // ignore: deprecated_member_use
@@ -151,6 +173,7 @@ class SettingsScreen extends ConsumerWidget {
               }
             },
           ),
+          // ตัวเลือก OpenAI embedding (baseline หลายภาษา)
           RadioListTile<EmbeddingBackend>(
             value: EmbeddingBackend.openai,
             // ignore: deprecated_member_use
@@ -169,6 +192,7 @@ class SettingsScreen extends ConsumerWidget {
             },
           ),
           const Divider(),
+          // หมวดงานวิจัย: ลิงก์ไปหน้า benchmark ของ LLM และรายงานในชุมชน
           const _SectionHeader(title: 'การวิจัย'),
           ListTile(
             leading: const Icon(
@@ -203,6 +227,7 @@ class SettingsScreen extends ConsumerWidget {
             onTap: () => context.push('/community'),
           ),
           const Divider(),
+          // หมวดเกี่ยวกับ: ชื่อ/เวอร์ชันแอป และลิงก์ภายนอกที่เปิดในเบราว์เซอร์
           const _SectionHeader(title: 'เกี่ยวกับ'),
           const ListTile(
             leading: Icon(Icons.info_outline, color: AppColors.textSecondary),
@@ -253,6 +278,7 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           const Divider(),
+          // หมวดข้อมูลผู้ใช้: ออกจากระบบ (ล้างโปรไฟล์ + onboarding) และล้างเฉพาะ onboarding
           const _SectionHeader(title: 'ข้อมูลผู้ใช้'),
           ListTile(
             leading: const Icon(Icons.logout, color: AppColors.error),
@@ -262,6 +288,7 @@ class SettingsScreen extends ConsumerWidget {
               style: TextStyle(color: AppColors.textMuted),
             ),
             onTap: () async {
+              // ถามยืนยันก่อนลบข้อมูล: true = ยืนยัน, false/null = ยกเลิก
               final confirmed = await showDialog<bool>(
                 context: context,
                 builder: (ctx) => AlertDialog(
@@ -286,16 +313,22 @@ class SettingsScreen extends ConsumerWidget {
                   ],
                 ),
               );
+              // ยืนยันแล้ว: ล้างโปรไฟล์ในเครื่อง ลบแฟลก onboarding แล้วกลับหน้าสมัคร
               if (confirmed != true) return;
+              // ล้างข้อมูลในเครื่องก่อน signOut: การ redirect ของ auth จะ unmount
+              // หน้านี้ ทำให้ ref.read หลัง signOut ใช้ ref ที่ถูก dispose แล้ว
+              final auth = ref.read(authServiceProvider);
               await ref.read(profileControllerProvider.notifier).clear();
               final prefs = await SharedPreferences.getInstance();
               await prefs.remove(AppConstants.onboardingKey);
+              await auth.signOut();
               if (!context.mounted) return;
               context.go('/onboarding');
             },
           ),
           ListTile(
             leading: const Icon(Icons.restart_alt, color: AppColors.error),
+            // (รายการนี้ลบเฉพาะแฟลก onboarding โปรไฟล์ยังอยู่ จึงแสดงหน้าสมัครอีกครั้งตอนเปิดแอปครั้งถัดไป)
             title: const Text('ล้างเฉพาะ onboarding'),
             subtitle: const Text(
               'แอปจะแสดงหน้าสมัครอีกครั้งในการเปิดถัดไป',
@@ -316,7 +349,9 @@ class SettingsScreen extends ConsumerWidget {
   }
 }
 
+/// หัวข้อหมวดในรายการตั้งค่า (ตัวอักษรเล็กสีรอง) ใช้ซ้ำทั้งหน้า.
 class _SectionHeader extends StatelessWidget {
+  /// ข้อความหัวข้อหมวด.
   final String title;
   const _SectionHeader({required this.title});
   @override

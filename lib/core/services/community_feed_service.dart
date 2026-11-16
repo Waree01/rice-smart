@@ -1,3 +1,12 @@
+// ============================================================
+// community_feed_service.dart
+// ------------------------------------------------------------
+// ไฟล์นี้ทำอะไร: บริการจัดเก็บฟีดชุมชนของเกษตรกร ได้แก่ โพสต์ของผู้ใช้ ความคิดเห็น ไลก์ และประกาศทางการเรื่องการระบาด
+//   ใช้ตาราง community_posts ใน SQLite ผ่าน AppDatabase ครบวงจร CRUD โดยเก็บคอมเมนต์เป็นคอลัมน์ JSON
+//   มีการย้ายข้อมูลเก่าจาก SharedPreferences เข้าตารางครั้งเดียว และมีข้อมูลเดโมสำหรับเครื่องใหม่
+//   ถูกเรียกจากหน้าชุมชนและหน้าแอดมิน (ส่งประกาศการระบาดเป็นโพสต์ทางการ)
+// ============================================================
+
 import 'dart:convert';
 
 import 'package:logger/logger.dart';
@@ -16,17 +25,29 @@ import 'app_database.dart';
 /// post's comments are kept in a JSON `comments` column since the UI always
 /// loads them together with the post. Posts previously saved to
 /// SharedPreferences are migrated in once on first run.
+///
+/// คลาส service ของฟีดชุมชน (สร้าง อ่าน แก้ไข ลบ โพสต์)
 class CommunityFeedService {
   CommunityFeedService({AppDatabase? db, Logger? logger})
       : _logger = logger ?? Logger(),
         _appDb = db ?? AppDatabase();
 
+  /// ตัวบันทึก log
   final Logger _logger;
+
+  /// ตัวเปิดฐานข้อมูล SQLite ที่ใช้ร่วมกันทั้งแอป (ฉีดเข้ามาเพื่อให้ทดสอบได้)
   final AppDatabase _appDb;
+
+  /// ตัวสร้าง UUID สำหรับ id ของโพสต์และคอมเมนต์
   static const _uuid = Uuid();
+
+  /// ชื่อตารางโพสต์
   static const _table = AppDatabase.communityPostsTable;
+
+  /// คีย์ SharedPreferences ของที่เก็บแบบเก่า ใช้เพื่อย้ายข้อมูลแล้วลบทิ้ง
   static const _legacyKey = 'community_feed_v1';
 
+  /// ทางเข้าฐานข้อมูลภายในคลาส: เปิดฐานข้อมูลและตรวจ/ย้ายข้อมูลเก่าก่อนใช้งานเสมอ
   Future<Database> get _db async {
     final db = await _appDb.database;
     await _migrateLegacyIfNeeded(db);
@@ -36,6 +57,8 @@ class CommunityFeedService {
   // ---- Create -------------------------------------------------------------
 
   /// Create a new post (farmer or, with [isOfficial], an announcement).
+  ///
+  /// บันทึกโพสต์ใหม่ลงตาราง (replace หาก id ซ้ำ)
   Future<CommunityPost> submit({
     required String authorId,
     required String authorName,
@@ -66,6 +89,7 @@ class CommunityFeedService {
 
   /// Post an admin-confirmed outbreak as an official announcement so every
   /// farmer sees it in the feed (called after the admin broadcasts).
+  // ประกอบข้อความเตือนการระบาด แล้วโพสต์ในนามระบบ (authorId = system) เป็นประกาศทางการ
   Future<CommunityPost> postAnnouncement({
     required String conditionNameTh,
     required String message,
@@ -84,6 +108,7 @@ class CommunityFeedService {
   // ---- Read ---------------------------------------------------------------
 
   /// Every post, official ones first then newest-first by time.
+  // ประกาศทางการขึ้นก่อน แล้วค่อยเรียงตามเวลาใหม่สุด
   Future<List<CommunityPost>> all() async {
     final db = await _db;
     final rows = await db.query(
@@ -96,6 +121,8 @@ class CommunityFeedService {
   // ---- Update -------------------------------------------------------------
 
   /// Toggle the current device's like on a post.
+  ///
+  /// สลับสถานะไลก์ของเครื่องนี้ และปรับจำนวนไลก์ (กันค่าติดลบด้วย clamp)
   Future<void> toggleLike(String id) async {
     final post = await _byId(id);
     if (post == null) return;
@@ -108,6 +135,8 @@ class CommunityFeedService {
   }
 
   /// Add a comment to a post.
+  ///
+  /// ต่อท้ายคอมเมนต์ใหม่ในรายการของโพสต์แล้วบันทึกกลับ
   Future<void> addComment(
     String postId, {
     required String authorName,
@@ -126,6 +155,7 @@ class CommunityFeedService {
 
   /// Edit a post's own text/photo (ownership is enforced by the caller/UI,
   /// same as [delete]). Pass [removeImage] to drop an attached photo.
+  // สร้างโพสต์ใหม่จากของเดิมโดยเปลี่ยนเฉพาะข้อความ/รูป (ไม่แตะไลก์และคอมเมนต์)
   Future<void> updatePost(
     String id, {
     required String text,
@@ -159,6 +189,7 @@ class CommunityFeedService {
     await db.delete(_table, where: 'id = ?', whereArgs: [id]);
   }
 
+  /// ลบโพสต์ทั้งหมดในตาราง
   Future<void> clear() async {
     final db = await _db;
     await db.delete(_table);
@@ -168,6 +199,7 @@ class CommunityFeedService {
 
   /// Seed a couple of demo posts so a fresh device's feed isn't empty.
   /// No-op if any post already exists.
+  // นับจำนวนโพสต์ ถ้ามีอยู่แล้วไม่ต้องเพิ่มข้อมูลเดโม
   Future<void> seedDemoIfEmpty() async {
     final db = await _db;
     final count = Sqflite.firstIntValue(
@@ -206,6 +238,7 @@ class CommunityFeedService {
         likeCount: 12,
       ),
     ];
+    // ใส่ทุกโพสต์ในรอบเดียวด้วย batch เพื่อประสิทธิภาพและความสอดคล้อง
     final batch = db.batch();
     for (final p in posts) {
       batch.insert(_table, _toRow(p));
@@ -216,6 +249,7 @@ class CommunityFeedService {
 
   // ---- Internals ----------------------------------------------------------
 
+  /// ค้นหาโพสต์ตาม id คืน null ถ้าไม่พบ
   Future<CommunityPost?> _byId(String id) async {
     final db = await _db;
     final rows =
@@ -224,12 +258,14 @@ class CommunityFeedService {
     return _fromRow(rows.first);
   }
 
+  /// เขียนโพสต์ที่แก้แล้วทับแถวเดิมตาม id
   Future<void> _update(CommunityPost post) async {
     final db = await _db;
     await db
         .update(_table, _toRow(post), where: 'id = ?', whereArgs: [post.id]);
   }
 
+  /// แปลงโมเดลเป็นแถวของ SQLite: boolean เป็น 0/1, เวลาเป็น ISO-8601, คอมเมนต์เป็น JSON
   Map<String, Object?> _toRow(CommunityPost p) => {
         'id': p.id,
         'authorId': p.authorId,
@@ -244,6 +280,7 @@ class CommunityFeedService {
         'comments': json.encode(p.comments.map((c) => c.toJson()).toList()),
       };
 
+  /// แปลงแถวจากฐานข้อมูลกลับเป็นโมเดล (ตรงข้ามกับ _toRow)
   CommunityPost _fromRow(Map<String, Object?> row) {
     final commentsRaw = (row['comments'] as String?) ?? '[]';
     final comments = (json.decode(commentsRaw) as List<dynamic>)
@@ -267,8 +304,10 @@ class CommunityFeedService {
 
   // ---- One-time migration from the old JSON store -------------------------
 
+  /// กันไม่ให้ตรวจ/ย้ายข้อมูลเก่าซ้ำในอายุของ service นี้
   bool _migrationChecked = false;
 
+  /// ย้ายโพสต์จาก SharedPreferences (รูปแบบเก่า) เข้าตาราง SQLite แล้วลบคีย์เก่า ถ้าพังจะข้ามโดยไม่ทำให้แอปล้ม
   Future<void> _migrateLegacyIfNeeded(Database db) async {
     if (_migrationChecked) return;
     _migrationChecked = true;

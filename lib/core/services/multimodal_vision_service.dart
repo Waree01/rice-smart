@@ -1,3 +1,11 @@
+// ============================================================
+// multimodal_vision_service.dart
+// ------------------------------------------------------------
+// ไฟล์นี้ทำอะไร: บริการวิเคราะห์ภาพโรค/ศัตรูข้าวผ่านคลาวด์ (Claude หรือ Gemini แบบ vision)
+// ใช้เป็น "ความเห็นที่สอง" เมื่อโมเดล TFLite บนเครื่องมั่นใจต่ำกว่าเกณฑ์ (< 75%)
+// เป็นส่วนของสถาปัตยกรรม hybrid on-device + cloud โดยชั้นหน้าจอวินิจฉัยเป็นผู้เรียกใช้
+// และส่งรูปแบบ base64 พร้อม prompt ภาษาไทยไปยัง API
+// ============================================================
 import 'dart:convert';
 import 'dart:io';
 
@@ -17,6 +25,7 @@ import 'package:logger/logger.dart';
 ///
 /// Both providers take base64-encoded JPEG/PNG; we compress nothing
 /// extra here because image_picker already resized to 1024px.
+/// บริการส่งภาพไปให้ LLM ที่มองเห็นภาพได้ เพื่อวินิจฉัยโรคหรือศัตรูข้าวเป็นภาษาไทย
 class MultimodalVisionService {
   MultimodalVisionService({Dio? dio, Logger? logger})
       : _dio = dio ??
@@ -32,6 +41,7 @@ class MultimodalVisionService {
   final Logger _logger;
 
   /// Describes the user's question to Pasadee's cloud counterpart.
+  /// (prompt สำหรับวินิจฉัยโรคข้าว กำหนดหัวข้อคำตอบที่ต้องการ)
   static const String _diseasePrompt = '''
 คุณคือผู้เชี่ยวชาญด้านโรคข้าวของไทย จงวินิจฉัยภาพนี้อย่างละเอียด
 1. ระบุชื่อโรค (ไทยและอังกฤษ) ถ้าเห็นไม่ชัดให้บอกว่าไม่แน่ใจ
@@ -41,6 +51,7 @@ class MultimodalVisionService {
 ตอบเป็นภาษาไทยแบบชาวนาเข้าใจง่าย ลงท้าย "ครับ"
 ''';
 
+  /// prompt สำหรับวินิจฉัยศัตรูพืช (แมลง) และแนวทางจัดการแบบ IPM
   static const String _pestPrompt = '''
 คุณคือผู้เชี่ยวชาญด้านศัตรูพืชข้าวของไทย จงวินิจฉัยภาพนี้
 1. ระบุชนิดแมลง (ไทยและอังกฤษ)
@@ -49,6 +60,7 @@ class MultimodalVisionService {
 ตอบเป็นภาษาไทยสำหรับชาวนา ลงท้าย "ครับ"
 ''';
 
+  /// วิเคราะห์ภาพโรคข้าวด้วย [provider] ที่เลือก โดยใช้ prompt โรค
   Future<CloudVisionResult> analyzeDisease({
     required String imagePath,
     required String provider,
@@ -62,6 +74,7 @@ class MultimodalVisionService {
     );
   }
 
+  /// วิเคราะห์ภาพศัตรูข้าวด้วย [provider] ที่เลือก โดยใช้ prompt ศัตรูพืช
   Future<CloudVisionResult> analyzePest({
     required String imagePath,
     required String provider,
@@ -75,6 +88,7 @@ class MultimodalVisionService {
     );
   }
 
+  /// ตัวทำงานจริงร่วมกัน: ตรวจ key/provider, อ่านไฟล์ภาพเป็น base64 แล้วส่งต่อไปยัง provider
   Future<CloudVisionResult> _analyze({
     required String imagePath,
     required String provider,
@@ -88,11 +102,13 @@ class MultimodalVisionService {
     if (provider != 'claude' && provider != 'gemini') {
       throw MultimodalException('Provider $provider ยังไม่รองรับ vision');
     }
+    // อ่านไฟล์ภาพแล้วแปลงเป็น base64 ตามที่ API ต้องการ
     final bytes = await File(imagePath).readAsBytes();
     final b64 = base64Encode(bytes);
     final mediaType = _guessMediaType(imagePath);
 
     _logger.i('Cloud vision → $provider (${bytes.length} bytes)');
+    // ส่งต่อไปยัง adapter ของ provider ที่เลือก
     switch (provider) {
       case 'claude':
         return _callClaude(apiKey, prompt, b64, mediaType);
@@ -104,6 +120,7 @@ class MultimodalVisionService {
     }
   }
 
+  /// เรียก Anthropic Messages API โดยแนบภาพ (base64) คู่กับข้อความ prompt
   Future<CloudVisionResult> _callClaude(
     String apiKey,
     String prompt,
@@ -152,6 +169,7 @@ class MultimodalVisionService {
     throw const MultimodalException('Claude ตอบกลับโดยไม่มีเนื้อหา');
   }
 
+  /// เรียก Gemini generateContent โดยแนบภาพเป็น inline_data
   Future<CloudVisionResult> _callGemini(
     String apiKey,
     String prompt,
@@ -203,6 +221,7 @@ class MultimodalVisionService {
     throw const MultimodalException('Gemini ตอบกลับโดยไม่มีเนื้อหา');
   }
 
+  /// เดา MIME type ของภาพจากนามสกุลไฟล์ (ค่าเริ่มต้นคือ JPEG)
   String _guessMediaType(String path) {
     final p = path.toLowerCase();
     if (p.endsWith('.png')) return 'image/png';
@@ -211,12 +230,14 @@ class MultimodalVisionService {
   }
 }
 
+/// ผลวิเคราะห์จากคลาวด์: ข้อความวินิจฉัยและ provider ที่ตอบ
 class CloudVisionResult {
   final String text;
   final String provider;
   const CloudVisionResult({required this.text, required this.provider});
 }
 
+/// ข้อผิดพลาดของบริการ vision (เช่น ไม่มี API key หรือ provider ไม่รองรับ)
 class MultimodalException implements Exception {
   final String message;
   const MultimodalException(this.message);

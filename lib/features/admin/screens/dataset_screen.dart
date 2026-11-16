@@ -1,3 +1,11 @@
+// ============================================================
+// dataset_screen.dart
+// ------------------------------------------------------------
+// ไฟล์นี้ทำอะไร: หน้าจัดการชุดข้อมูลเทรนของแอดมิน: แสดงรายการตัวอย่างที่ติดป้ายแล้วทั้งหมด พร้อมสรุปจำนวนต่อคลาส
+// เพื่อดูความสมดุลของข้อมูล แตะรายการเพื่อแก้ไข หรือกดปุ่มเพิ่มข้อมูล (ไป dataset_edit_screen.dart)
+// ข้อมูลมาจาก trainingSamplesProvider / trainingCountsProvider ใน admin_providers.dart
+// ============================================================
+
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -13,11 +21,13 @@ import '../providers/admin_providers.dart';
 /// Training-dataset manager (admin). Lists every labelled example with a
 /// per-class balance summary, and lets the admin add / edit / delete
 /// rows — the data the disease/pest classifier is trained on.
+/// เป็น ConsumerWidget: อ่านรายการและจำนวนต่อคลาสจาก provider แล้วแสดงผล
 class DatasetScreen extends ConsumerWidget {
   const DatasetScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // รายการตัวอย่าง (AsyncValue) และจำนวนต่อคลาส (ถ้ายังโหลดไม่เสร็จใช้แผนที่ว่าง)
     final samples = ref.watch(trainingSamplesProvider);
     final counts = ref.watch(trainingCountsProvider).valueOrNull ?? const {};
 
@@ -38,6 +48,7 @@ class DatasetScreen extends ConsumerWidget {
           ),
         ],
       ),
+      // ปุ่มลอย "เพิ่มข้อมูล" -> ไปหน้าฟอร์มโหมดเพิ่มใหม่ (ไม่ส่ง extra)
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: AppColors.adminPrimary,
         foregroundColor: Colors.white,
@@ -45,6 +56,7 @@ class DatasetScreen extends ConsumerWidget {
         icon: const Icon(Icons.add),
         label: const Text('เพิ่มข้อมูล'),
       ),
+      // เนื้อหา: กำลังโหลด / error / มีข้อมูล (ว่างให้แสดง _Empty)
       body: samples.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('โหลดข้อมูลไม่ได้: $e')),
@@ -53,6 +65,7 @@ class DatasetScreen extends ConsumerWidget {
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
             children: [
+              // สรุปความสมดุลของคลาสไว้บนสุด
               _BalanceSummary(counts: counts, total: list.length),
               const SizedBox(height: 16),
               const Text(
@@ -63,11 +76,11 @@ class DatasetScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 8),
+              // รายการตัวอย่างทั้งหมด: แตะแล้วส่งตัวอย่างนั้นเป็น extra ไปหน้าแก้ไข
               for (final s in list)
                 _SampleCard(
                   sample: s,
-                  onTap: () =>
-                      context.push('/admin/dataset/edit', extra: s),
+                  onTap: () => context.push('/admin/dataset/edit', extra: s),
                 ),
             ],
           );
@@ -78,6 +91,7 @@ class DatasetScreen extends ConsumerWidget {
 }
 
 /// Per-class example counts, so the admin can spot imbalanced classes.
+/// (หมายเหตุ) แสดงเรียงจากคลาสที่มีตัวอย่างมากไปน้อย
 class _BalanceSummary extends StatelessWidget {
   final Map<String, int> counts;
   final int total;
@@ -85,6 +99,7 @@ class _BalanceSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // เรียงคลาสจากจำนวนมากไปน้อย
     final entries = counts.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
     return Container(
@@ -96,6 +111,7 @@ class _BalanceSummary extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // หัวการ์ด: จำนวนตัวอย่างรวมและจำนวนคลาส
           Row(
             children: [
               const Icon(
@@ -114,6 +130,7 @@ class _BalanceSummary extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
+          // chip ของแต่ละคลาส พร้อมจำนวนตัวอย่าง (แปลง id เป็นชื่อไทยด้วย CanonicalLabels)
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -140,6 +157,7 @@ class _BalanceSummary extends StatelessWidget {
   }
 }
 
+/// การ์ดตัวอย่าง 1 ใบ: รูปย่อ (หรือไอคอนถ้าไม่มีไฟล์), ชื่อคลาส, ชนิด · แหล่งที่มา · วันที่แก้ไข
 class _SampleCard extends StatelessWidget {
   final TrainingSample sample;
   final VoidCallback onTap;
@@ -148,6 +166,7 @@ class _SampleCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final path = sample.imagePath;
+    // ถ้าไฟล์รูปไม่มี/หาย ให้แสดงไอคอนตามชนิดแทน
     final hasImage = path != null && File(path).existsSync();
 
     return Card(
@@ -182,6 +201,7 @@ class _SampleCard extends StatelessWidget {
     );
   }
 
+  /// แปลงแหล่งที่มาของตัวอย่างเป็นข้อความไทย
   static String _sourceTh(TrainingSource s) => switch (s) {
         TrainingSource.manual => 'เพิ่มเอง',
         TrainingSource.review => 'จากการตรวจสอบ',
@@ -189,6 +209,7 @@ class _SampleCard extends StatelessWidget {
       };
 }
 
+/// สถานะว่าง: ยังไม่มีตัวอย่างในชุดฝึก พร้อมคำแนะนำให้กดปุ่มเพิ่ม
 class _Empty extends StatelessWidget {
   const _Empty();
 

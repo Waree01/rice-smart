@@ -1,3 +1,10 @@
+// ============================================================
+// diagnosis_history_screen.dart
+// ------------------------------------------------------------
+// ไฟล์นี้ทำอะไร: หน้าประวัติการวินิจฉัยส่วนตัว แสดงผลสแกนโรค/ศัตรูพืชที่เคยทำ (ใหม่สุดก่อน) อ่านจาก
+//             diagnosisHistoryProvider (history_providers.dart) ซึ่งเก็บข้อมูลในเครื่อง รองรับการล้างทั้งหมด
+//             แก้ไขชื่อ/บันทึกส่วนตัว และลบรายการเดี่ยว โดยทุกครั้งที่แก้ข้อมูลจะ invalidate provider เพื่อรีเฟรช
+// ============================================================
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -11,11 +18,14 @@ import '../providers/history_providers.dart';
 
 /// Personal diagnosis history — every disease/pest scan the farmer has
 /// run, newest first. Read from [diagnosisHistoryProvider].
+///
+/// ใช้ ConsumerWidget เพื่อ watch provider ประวัติ และแสดงตามสถานะ loading/error/data
 class DiagnosisHistoryScreen extends ConsumerWidget {
   const DiagnosisHistoryScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // ติดตามรายการประวัติ (เปลี่ยนเมื่อ invalidate)
     final history = ref.watch(diagnosisHistoryProvider);
 
     return Scaffold(
@@ -25,6 +35,7 @@ class DiagnosisHistoryScreen extends ConsumerWidget {
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         actions: [
+          // ปุ่มล้างประวัติ แสดงเฉพาะเมื่อมีรายการอยู่
           if (history.valueOrNull?.isNotEmpty ?? false)
             IconButton(
               tooltip: 'ล้างประวัติ',
@@ -33,10 +44,12 @@ class DiagnosisHistoryScreen extends ConsumerWidget {
             ),
         ],
       ),
+      // แสดงผลตามสถานะ: กำลังโหลด / ผิดพลาด / มีข้อมูล
       body: history.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('โหลดประวัติไม่สำเร็จ: $e')),
         data: (records) {
+          // ไม่มีประวัติ -> หน้าว่างพร้อมปุ่มเริ่มวินิจฉัย ไม่งั้นแสดงเป็นลิสต์การ์ด
           if (records.isEmpty) return const _EmptyHistory();
           return ListView.separated(
             padding: const EdgeInsets.all(16),
@@ -49,7 +62,9 @@ class DiagnosisHistoryScreen extends ConsumerWidget {
     );
   }
 
+  /// ถามยืนยันก่อนล้างประวัติทั้งหมด ถ้าผู้ใช้ยืนยันจึงลบแล้วรีเฟรชรายการ
   Future<void> _confirmClear(BuildContext context, WidgetRef ref) async {
+    // กล่องยืนยัน คืนค่า true เมื่อกดล้าง
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -68,20 +83,24 @@ class DiagnosisHistoryScreen extends ConsumerWidget {
         ],
       ),
     );
+    // ผู้ใช้ยกเลิก -> ไม่ทำอะไร
     if (ok != true) return;
     await ref.read(diagnosisHistoryServiceProvider).clear();
     ref.invalidate(diagnosisHistoryProvider);
   }
 }
 
+/// การ์ดแสดงประวัติหนึ่งรายการ: รูปย่อ, ประเภท, ความมั่นใจ, ชื่อ, คำแนะนำ, บันทึก, เวลา และเมนูจัดการ
 class _HistoryCard extends ConsumerWidget {
   final DiagnosisRecord record;
   const _HistoryCard({required this.record});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // ตรวจว่าไฟล์รูปยังอยู่จริง (อาจถูกลบไปแล้ว) ถ้าไม่มีใช้ไอคอนแทน
     final path = record.imagePath;
     final hasImage = path != null && File(path).existsSync();
+    // แปลงความมั่นใจเป็นเปอร์เซ็นต์ ถ้า >= 75% แสดงสีเขียว ต่ำกว่านั้นสีเตือน
     final pct = (record.confidence * 100).round();
 
     return Container(
@@ -131,9 +150,8 @@ class _HistoryCard extends ConsumerWidget {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: pct >= 75
-                              ? AppColors.success
-                              : AppColors.warning,
+                          color:
+                              pct >= 75 ? AppColors.success : AppColors.warning,
                         ),
                       ),
                     ],
@@ -147,6 +165,7 @@ class _HistoryCard extends ConsumerWidget {
                       color: AppColors.textPrimary,
                     ),
                   ),
+                  // คำแนะนำ (ตัดที่ 2 บรรทัด)
                   if (record.recommendation.isNotEmpty) ...[
                     const SizedBox(height: 2),
                     Text(
@@ -160,6 +179,7 @@ class _HistoryCard extends ConsumerWidget {
                       ),
                     ),
                   ],
+                  // บันทึกส่วนตัวของผู้ใช้ (ถ้ามี)
                   if ((record.note ?? '').isNotEmpty) ...[
                     const SizedBox(height: 6),
                     Row(
@@ -223,6 +243,7 @@ class _HistoryCard extends ConsumerWidget {
     );
   }
 
+  /// แสดงเวลาแบบสัมพัทธ์ (เมื่อสักครู่/นาที/ชม./วันที่แล้ว) เกิน 7 วันแสดงเป็นวันที่แบบไทย
   static String _formatTime(DateTime t) {
     final d = DateTime.now().difference(t);
     if (d.inMinutes < 1) return 'เมื่อสักครู่';
@@ -234,6 +255,8 @@ class _HistoryCard extends ConsumerWidget {
 }
 
 /// Per-record actions: Edit (Update) and Delete against the SQLite table.
+///
+/// เปิดเมนูแก้ไข/ลบ แล้วเรียก service ที่ใช้เก็บข้อมูล จากนั้น invalidate ให้ลิสต์รีเฟรช
 class _CardMenu extends ConsumerWidget {
   final DiagnosisRecord record;
   const _CardMenu({required this.record});
@@ -247,6 +270,7 @@ class _CardMenu extends ConsumerWidget {
         if (value == 'edit') _edit(context, ref);
         if (value == 'delete') _confirmDelete(context, ref);
       },
+      // รายการเมนู: แก้ไข และ ลบ
       itemBuilder: (_) => const [
         PopupMenuItem(
           value: 'edit',
@@ -262,7 +286,8 @@ class _CardMenu extends ConsumerWidget {
           child: ListTile(
             dense: true,
             contentPadding: EdgeInsets.zero,
-            leading: Icon(Icons.delete_outline, size: 20, color: AppColors.error),
+            leading:
+                Icon(Icons.delete_outline, size: 20, color: AppColors.error),
             title: Text('ลบ', style: TextStyle(color: AppColors.error)),
           ),
         ),
@@ -270,7 +295,9 @@ class _CardMenu extends ConsumerWidget {
     );
   }
 
+  /// เปิดกล่องแก้ไขชื่อโรค/แมลงและบันทึกส่วนตัว แล้วบันทึกลง service
   Future<void> _edit(BuildContext context, WidgetRef ref) async {
+    // เติมค่าปัจจุบันลงในช่องกรอก
     final labelCtrl = TextEditingController(text: record.labelTh);
     final noteCtrl = TextEditingController(text: record.note ?? '');
     final saved = await showDialog<bool>(
@@ -311,7 +338,9 @@ class _CardMenu extends ConsumerWidget {
         ],
       ),
     );
+    // ผู้ใช้กดยกเลิก -> ไม่บันทึก
     if (saved != true) return;
+    // ถ้าชื่อว่างให้คงชื่อเดิมไว้ ป้องกันการลบชื่อโดยไม่ตั้งใจ
     final label = labelCtrl.text.trim();
     await ref.read(diagnosisHistoryServiceProvider).update(
           record.id,
@@ -321,6 +350,7 @@ class _CardMenu extends ConsumerWidget {
     ref.invalidate(diagnosisHistoryProvider);
   }
 
+  /// ถามยืนยันก่อนลบรายการเดียว จากนั้นลบและรีเฟรชลิสต์
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -346,6 +376,7 @@ class _CardMenu extends ConsumerWidget {
   }
 }
 
+/// ป้ายประเภท: "ศัตรูพืช" (เหลือง) หรือ "โรคข้าว" (เขียว)
 class _KindChip extends StatelessWidget {
   final bool isPest;
   const _KindChip({required this.isPest});
@@ -372,6 +403,7 @@ class _KindChip extends StatelessWidget {
   }
 }
 
+/// หน้าว่างเมื่อยังไม่มีประวัติ พร้อมปุ่มไปหน้าวินิจฉัย
 class _EmptyHistory extends StatelessWidget {
   const _EmptyHistory();
 

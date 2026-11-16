@@ -1,3 +1,11 @@
+// ============================================================
+// models/community_post.dart
+// ------------------------------------------------------------
+// โมเดลโพสต์ในฟีดชุมชน (CommunityPost) และความคิดเห็น (PostComment) แบบโซเชียล
+// มีข้อความ รูป ไลก์ คอมเมนต์ และโพสต์ประกาศทางการ ต่างจาก CommunityReport
+// ที่เป็นรายงานโรค/ศัตรูพืชแบบไม่ระบุตัวตน ใช้ในหน้าชุมชน
+// ============================================================
+
 /// A post in the community feed — a farmer (or admin) sharing something
 /// with everyone, Facebook-style: free text, an optional photo, likes and
 /// comments.
@@ -5,11 +13,14 @@
 /// This is distinct from [CommunityReport], which is the anonymized
 /// disease/pest surveillance signal that flows to admins. Posts here are
 /// public, authored, and social.
+///
+/// (ภาษาไทย) โพสต์หนึ่งรายการในฟีดชุมชน (immutable)
 class CommunityPost {
   final String id;
 
   /// Author identity. For farmer posts this is their [FarmerProfile];
   /// official outbreak announcements use the admin/system identity.
+  // ข้อมูลผู้เขียน: id และชื่อที่แสดง
   final String authorId;
   final String authorName;
   final String? provinceTh;
@@ -31,6 +42,7 @@ class CommunityPost {
   /// heart stays filled across restarts in the demo).
   final bool likedByMe;
 
+  /// รายการความคิดเห็นใต้โพสต์
   final List<PostComment> comments;
 
   const CommunityPost({
@@ -47,6 +59,7 @@ class CommunityPost {
     this.comments = const [],
   });
 
+  /// สำเนาที่เปลี่ยนได้เฉพาะจำนวนไลก์ สถานะกดไลก์ และคอมเมนต์ (ใช้ตอนกดไลก์/คอมเมนต์)
   CommunityPost copyWith({
     int? likeCount,
     bool? likedByMe,
@@ -66,6 +79,7 @@ class CommunityPost {
         comments: comments ?? this.comments,
       );
 
+  /// แปลงโพสต์เป็น JSON รวมคอมเมนต์ที่ซ้อนอยู่
   Map<String, dynamic> toJson() => {
         'id': id,
         'authorId': authorId,
@@ -80,6 +94,7 @@ class CommunityPost {
         'comments': comments.map((c) => c.toJson()).toList(),
       };
 
+  /// สร้างโพสต์จาก JSON — ใส่ค่าเริ่มต้นเมื่อขาด (เช่น ชื่อ "ชาวนา") และแปลงคอมเมนต์ซ้อนด้วย PostComment.fromJson
   factory CommunityPost.fromJson(Map<String, dynamic> json) => CommunityPost(
         id: json['id'] as String,
         authorId: json['authorId'] as String? ?? 'unknown',
@@ -99,6 +114,8 @@ class CommunityPost {
 }
 
 /// A single comment under a [CommunityPost].
+///
+/// (ภาษาไทย) ความคิดเห็นหนึ่งรายการ
 class PostComment {
   final String id;
   final String authorName;
@@ -112,6 +129,7 @@ class PostComment {
     required this.createdAt,
   });
 
+  /// แปลงความคิดเห็นเป็น JSON
   Map<String, dynamic> toJson() => {
         'id': id,
         'authorName': authorName,
@@ -119,6 +137,7 @@ class PostComment {
         'createdAt': createdAt.toIso8601String(),
       };
 
+  /// สร้างความคิดเห็นจาก JSON
   factory PostComment.fromJson(Map<String, dynamic> json) => PostComment(
         id: json['id'] as String,
         authorName: json['authorName'] as String? ?? 'ชาวนา',

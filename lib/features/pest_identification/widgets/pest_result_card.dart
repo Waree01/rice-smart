@@ -1,3 +1,10 @@
+// ============================================================
+// pest_result_card.dart
+// ------------------------------------------------------------
+// ไฟล์นี้ทำอะไร: Widget การ์ดแสดงผลระบุศัตรูพืช: รูปที่ถ่าย ชื่อไทย/อังกฤษ ค่าความมั่นใจ
+//   ป้ายระดับ (ปลอดภัย/เฝ้าระวัง) คำแนะนำ และความเห็นที่สองจากคลาวด์
+//   พร้อมปุ่มถ่ายใหม่และปุ่มถามพัสดี ใช้โดย pest_identification_screen.dart
+// ============================================================
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -7,9 +14,18 @@ import '../../../models/pest_result.dart';
 import '../../disease_detection/widgets/cloud_second_opinion.dart';
 
 /// Result card shown after pest identification.
+///
+///
+/// (ไทย) เป็น widget ที่รับข้อมูลอย่างเดียว (stateless) การกระทำต่าง ๆ ส่งกลับ
+/// ผ่าน callback [onRetry] และ [onAskPasadee]
 class PestResultCard extends StatelessWidget {
+  /// ผลการวิเคราะห์ที่จะแสดง
   final PestResult result;
+
+  /// เรียกเมื่อกด "ถ่ายใหม่"
   final VoidCallback onRetry;
+
+  /// เรียกเมื่อกด "ถามพัสดี"
   final VoidCallback onAskPasadee;
 
   const PestResultCard({
@@ -21,6 +37,9 @@ class PestResultCard extends StatelessWidget {
 
   /// Map detection confidence to a soft pill color pair.
   /// high confidence (≥0.75) → amber/watch, low → green/safe, no detect → green.
+  ///
+  /// (ไทย) เลือกสีและข้อความของป้ายระดับตามความมั่นใจ: ไม่พบ = ปลอดภัย (เขียว),
+  /// มั่นใจ >= 75% = เฝ้าระวัง (เหลือง), ต่ำกว่านั้น = ต่ำ (เขียว)
   ({Color fill, Color ink, String label}) _severityTokens() {
     if (result.isEmpty) {
       return (
@@ -46,6 +65,7 @@ class PestResultCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // คำนวณสี/ป้ายครั้งเดียวแล้วใช้ในทุกส่วนของการ์ด
     final tokens = _severityTokens();
 
     return SingleChildScrollView(
@@ -53,6 +73,7 @@ class PestResultCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // รูปที่ผู้ใช้ถ่าย (ถ้าโหลดไม่ได้หรือไม่มี ใช้ภาพแทน)
           // ── Image / placeholder ──────────────────────────────────────────
           if (result.imagePath != null)
             ClipRRect(
@@ -70,6 +91,7 @@ class PestResultCard extends StatelessWidget {
 
           const SizedBox(height: 16),
 
+          // กล่องผลลัพธ์หลัก: รายการที่พบ + คำแนะนำ
           // ── Flat result card ─────────────────────────────────────────────
           Container(
             decoration: BoxDecoration(
@@ -82,6 +104,7 @@ class PestResultCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (result.isEmpty) ...[
+                  // (ไทย) กรณีไม่พบศัตรูพืช
                   // No pest found
                   Row(
                     children: [
@@ -100,6 +123,7 @@ class PestResultCard extends StatelessWidget {
                     ],
                   ),
                 ] else ...[
+                  // (ไทย) แถวหัวข้อ แสดงจำนวนที่พบและป้ายระดับ
                   // Header row: count + severity pill
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
@@ -117,6 +141,7 @@ class PestResultCard extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 12),
+                  // (ไทย) แสดงแต่ละรายการ: ชื่อไทย ชื่ออังกฤษ และเปอร์เซ็นต์ความมั่นใจ
                   // Detection rows
                   ...result.detections.map((d) {
                     final pct = (d.confidence * 100).toStringAsFixed(1);
@@ -168,6 +193,7 @@ class PestResultCard extends StatelessWidget {
 
                 const Divider(height: 24),
 
+                // (ไทย) ข้อความแนะนำการจัดการ
                 // Recommendation row
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -194,6 +220,7 @@ class PestResultCard extends StatelessWidget {
             ),
           ),
 
+          // (ไทย) ส่วนขอความเห็นที่สองจาก AI บนคลาวด์ (แสดงเมื่อมีรูปเท่านั้น)
           // ── Cloud second opinion ─────────────────────────────────────────
           if (result.imagePath != null) ...[
             const SizedBox(height: 16),
@@ -205,6 +232,7 @@ class PestResultCard extends StatelessWidget {
 
           const SizedBox(height: 16),
 
+          // (ไทย) ปุ่มถ่ายใหม่ และปุ่มส่งต่อไปถามพัสดี
           // ── Action buttons ───────────────────────────────────────────────
           Row(
             children: [
@@ -232,6 +260,9 @@ class PestResultCard extends StatelessWidget {
 }
 
 /// Amber-fill bug icon placeholder for missing/errored images.
+///
+///
+/// (ไทย) ภาพแทนเมื่อไม่มีรูปหรือไฟล์รูปเสีย
 class _ImagePlaceholder extends StatelessWidget {
   final double height;
   const _ImagePlaceholder({required this.height});
@@ -255,6 +286,9 @@ class _ImagePlaceholder extends StatelessWidget {
 }
 
 /// Small severity chip — soft fill + matching ink, radius 20.
+///
+///
+/// (ไทย) ป้ายสีกลมมนแสดงระดับความเสี่ยง/ความมั่นใจ
 class _SeverityPill extends StatelessWidget {
   final ({Color fill, Color ink, String label}) tokens;
   const _SeverityPill({required this.tokens});

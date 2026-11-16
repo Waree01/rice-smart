@@ -1,3 +1,11 @@
+// ============================================================
+// cloud_second_opinion.dart
+// ------------------------------------------------------------
+// ไฟล์นี้ทำอะไร: วิดเจ็ต "ความเห็นที่สองจากคลาวด์": เมื่อผู้ใช้กดปุ่มเอง จะส่งรูปไปให้ LLM แบบ multimodal
+//             (Claude หรือ Gemini ผ่าน MultimodalVisionService) ช่วยตรวจซ้ำผลของโมเดลบนเครื่อง
+//             ใช้ทั้งกับโรค (DiseaseResultCard) และศัตรูพืช โดยรูปจะออกนอกเครื่องเฉพาะเมื่อผู้ใช้กดยืนยัน
+//             เพื่อรักษาความเป็นส่วนตัว
+// ============================================================
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,8 +18,13 @@ import '../../../core/theme/app_colors.dart';
 /// opinion on the image. Kept as an opt-in action so the default on-
 /// device path stays privacy-preserving — a photo only leaves the
 /// device when the farmer explicitly taps "ถามผู้เชี่ยวชาญคลาวด์".
+///
+/// มี 2 สถานะหลัก: ก่อนถาม (แสดงปุ่ม+ตัวเลือก provider) และหลังได้คำตอบ (แสดงข้อความแบบ Markdown)
 class CloudSecondOpinion extends ConsumerStatefulWidget {
+  /// พาธรูปที่จะส่งไปให้ LLM วิเคราะห์
   final String imagePath;
+
+  /// true = วิเคราะห์ศัตรูพืช, false = วิเคราะห์โรคข้าว (เลือก prompt ต่างกัน)
   final bool isPest;
   const CloudSecondOpinion({
     super.key,
@@ -23,26 +36,38 @@ class CloudSecondOpinion extends ConsumerStatefulWidget {
   ConsumerState<CloudSecondOpinion> createState() => _CloudSecondOpinionState();
 }
 
+/// state ของวิดเจ็ต เก็บผลลัพธ์ ข้อผิดพลาด สถานะโหลด และ provider ที่เลือก
 class _CloudSecondOpinionState extends ConsumerState<CloudSecondOpinion> {
+  /// service ที่เรียก API ของ LLM แบบรับภาพ
   final _service = MultimodalVisionService();
+  // ผลที่ได้จากคลาวด์ (null = ยังไม่ได้ถาม)
   CloudVisionResult? _result;
+  // ข้อความผิดพลาดล่าสุด (ถ้ามี)
   String? _error;
+  // กำลังรอคำตอบจากคลาวด์หรือไม่ (ใช้ปิดปุ่มและแสดงตัวหมุน)
   bool _loading = false;
+  // provider ที่ผู้ใช้เลือก (ค่าเริ่มต้น Claude)
   String _provider = 'claude';
 
+  /// รายการ provider ที่เลือกได้: คีย์ที่ส่งให้ service -> ชื่อที่แสดง
   static const _providers = {
     'claude': 'Claude',
     'gemini': 'Gemini',
   };
 
+  /// ส่งรูปไปถามคลาวด์: เลือก API key ตาม provider แล้วเรียก analyzePest/analyzeDisease
+  /// จัดการสถานะ loading/error ให้ UI อัปเดตตามไปด้วย
   Future<void> _run() async {
+    // เริ่มโหลด และล้าง error เดิม
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
+      // เลือก API key ตาม provider (อ่านจาก Env ไม่ฝังในโค้ด)
       final apiKey =
           _provider == 'claude' ? Env.claudeApiKey : Env.geminiApiKey;
+      // เลือกว่าจะวิเคราะห์เป็นศัตรูพืชหรือโรคข้าว
       final result = widget.isPest
           ? await _service.analyzePest(
               imagePath: widget.imagePath,
@@ -58,11 +83,13 @@ class _CloudSecondOpinionState extends ConsumerState<CloudSecondOpinion> {
     } catch (e) {
       setState(() => _error = e.toString());
     } finally {
+      // ไม่ว่าสำเร็จหรือล้มเหลว ต้องหยุดสถานะโหลดเสมอ
       setState(() => _loading = false);
     }
   }
 
   @override
+  // ถ้าได้คำตอบแล้ว -> แสดงกล่องผลลัพธ์จากผู้เชี่ยวชาญคลาวด์ (Markdown เลือกคัดลอกได้)
   Widget build(BuildContext context) {
     if (_result != null) {
       return Container(
@@ -94,6 +121,7 @@ class _CloudSecondOpinionState extends ConsumerState<CloudSecondOpinion> {
               ],
             ),
             const SizedBox(height: 8),
+            // เนื้อหาคำตอบจาก LLM เป็น Markdown
             MarkdownBody(data: _result!.text, selectable: true),
           ],
         ),
@@ -137,6 +165,7 @@ class _CloudSecondOpinionState extends ConsumerState<CloudSecondOpinion> {
           const SizedBox(height: 10),
           Row(
             children: [
+              // ตัวเลือก provider (Claude / Gemini)
               DropdownButton<String>(
                 value: _provider,
                 underline: const SizedBox.shrink(),
@@ -154,6 +183,7 @@ class _CloudSecondOpinionState extends ConsumerState<CloudSecondOpinion> {
                 onChanged: (v) => setState(() => _provider = v ?? 'claude'),
               ),
               const Spacer(),
+              // ปุ่มส่งภาพไปถามคลาวด์ (ปิดขณะกำลังโหลด และแสดงตัวหมุนแทนไอคอน)
               ElevatedButton.icon(
                 onPressed: _loading ? null : _run,
                 icon: _loading
@@ -170,6 +200,7 @@ class _CloudSecondOpinionState extends ConsumerState<CloudSecondOpinion> {
               ),
             ],
           ),
+          // แสดงข้อความผิดพลาดใต้ปุ่มเมื่อเรียกคลาวด์ไม่สำเร็จ
           if (_error != null) ...[
             const SizedBox(height: 8),
             Text(

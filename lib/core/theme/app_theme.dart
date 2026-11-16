@@ -1,3 +1,11 @@
+// ============================================================
+// core/theme/app_theme.dart
+// ------------------------------------------------------------
+// ธีมของแอป (Material 3) กำหนดหน้าตามาตรฐานของ AppBar, ปุ่ม, การ์ด, ช่องกรอก, ชิป,
+// แถบนำทางล่าง และ TextTheme โดยดึงสีจาก app_colors.dart และใช้ฟอนต์ NotoSansThai
+// ถูกส่งให้ MaterialApp ใน app.dart
+// ============================================================
+
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
 
@@ -7,12 +15,17 @@ import 'app_colors.dart';
 /// single hairline border (no drop shadows), medium-weight (w500) headings
 /// rather than heavy bold, an 8/12px radius scale, and a three-step text
 /// hierarchy. Section screens override the app-bar colour locally.
+///
+/// (ภาษาไทย) ที่รวมธีมสว่าง/มืดของแอป — สร้างอินสแตนซ์ไม่ได้ ใช้ผ่าน getter แบบ static
 class AppTheme {
   AppTheme._();
 
+  /// ชื่อฟอนต์ภาษาไทยที่ลงทะเบียนไว้ใน pubspec.yaml
   static const String _font = 'NotoSansThai';
 
+  /// ธีมสว่าง (ธีมหลักที่ใช้จริง) สร้างชุดสีจากสีเขียวแบรนด์ แล้วทับด้วยสีที่ดีไซน์กำหนด
   static ThemeData get lightTheme {
+    // สร้าง ColorScheme จาก seed color แล้ว override ค่าสำคัญให้ตรงตามดีไซน์
     final scheme = ColorScheme.fromSeed(
       seedColor: AppColors.primary,
       brightness: Brightness.light,
@@ -26,6 +39,7 @@ class AppTheme {
       outlineVariant: AppColors.border,
     );
 
+    // ประกอบ ThemeData: ฟอนต์ พื้นหลัง และธีมของแต่ละคอมโพเนนต์
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
@@ -48,6 +62,7 @@ class AppTheme {
         ),
       ),
 
+      // การ์ด: แบนไม่มีเงา ใช้เส้นขอบบางแทน
       // Flat cards: white, hairline border, no shadow.
       cardTheme: CardThemeData(
         elevation: 0,
@@ -60,12 +75,15 @@ class AppTheme {
         ),
       ),
 
+      // เส้นแบ่ง
       dividerTheme: const DividerThemeData(
         color: AppColors.border,
         thickness: 1,
         space: 1,
       ),
 
+      // ธีมปุ่มแต่ละชนิด: ElevatedButton (ปุ่มหลักสีเขียว), OutlinedButton (ปุ่มขอบ),
+      // TextButton (ปุ่มข้อความ), FilledButton — ใช้ความสูงขั้นต่ำ 48 และมุมโค้ง 10 ให้แตะง่าย
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
@@ -128,6 +146,7 @@ class AppTheme {
         ),
       ),
 
+      // ช่องกรอกข้อมูล: พื้นขาว ขอบปกติ/โฟกัส (เขียวหนา)/ผิดพลาด (แดง)
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.surface,
@@ -152,6 +171,7 @@ class AppTheme {
         ),
       ),
 
+      // ชิป (ป้ายเลือก) ทรงแคปซูล
       chipTheme: ChipThemeData(
         backgroundColor: AppColors.surface,
         side: const BorderSide(color: AppColors.border),
@@ -165,6 +185,7 @@ class AppTheme {
         ),
       ),
 
+      // แถบนำทางด้านล่าง
       bottomNavigationBarTheme: const BottomNavigationBarThemeData(
         backgroundColor: AppColors.surface,
         selectedItemColor: AppColors.primary,
@@ -175,6 +196,7 @@ class AppTheme {
         unselectedLabelStyle: TextStyle(fontFamily: _font, fontSize: 11),
       ),
 
+      // SnackBar แบบลอย มุมโค้ง
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
@@ -182,10 +204,12 @@ class AppTheme {
         ),
       ),
 
+      // ลำดับชั้นตัวอักษร
       textTheme: _textTheme(Brightness.light),
     );
   }
 
+  /// ธีมมืดแบบพื้นฐาน (สร้างจาก seed สีเขียว) — ตอนนี้ app.dart ล็อกเป็นธีมสว่าง จึงยังไม่ได้ปรับแต่งละเอียด
   static ThemeData get darkTheme => ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(
@@ -195,6 +219,7 @@ class AppTheme {
         fontFamily: _font,
       );
 
+  /// สร้าง TextTheme ที่ใช้ฟอนต์ไทย โดยกำหนดสี น้ำหนัก ขนาด และระยะบรรทัดของ title/body/label
   /// Medium-weight headings (w500/w600) with the warm text hierarchy.
   static TextTheme _textTheme(Brightness brightness) {
     const primary = AppColors.textPrimary;

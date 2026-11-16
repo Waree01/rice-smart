@@ -1,3 +1,11 @@
+// ============================================================
+// outbreak_detail_screen.dart
+// ------------------------------------------------------------
+// ไฟล์นี้ทำอะไร: หน้ายืนยันและกระจายคำเตือนการระบาดของแอดมิน: แสดงสรุป cluster ที่เข้าเกณฑ์ระบาด (OutbreakCluster)
+// ตัวอย่างข้อความที่จะส่ง และปุ่มปิดเคส/กระจายเตือน เมื่อกระจายเตือนจะบันทึกผ่าน AlertService
+// และโพสต์ประกาศลงฟีดชุมชน เพื่อให้เกษตรกรเห็นแบนเนอร์เตือนบนแดชบอร์ด เปิดมาจาก outbreak_map_screen.dart
+// ============================================================
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -12,31 +20,59 @@ import '../providers/admin_providers.dart';
 /// The admin reviews a hot [OutbreakCluster] and either closes the case
 /// or broadcasts a warning, which becomes the red banner farmers see on
 /// their dashboard (screen 13).
-class OutbreakDetailScreen extends ConsumerWidget {
+/// cluster ที่ส่งมาทาง go_router extra; null ได้ (จะใช้ cluster แรกที่ระบาดแทน)
+class OutbreakDetailScreen extends ConsumerStatefulWidget {
   final OutbreakCluster? cluster;
   const OutbreakDetailScreen({super.key, this.cluster});
 
+  @override
+  ConsumerState<OutbreakDetailScreen> createState() =>
+      _OutbreakDetailScreenState();
+}
+
+class _OutbreakDetailScreenState extends ConsumerState<OutbreakDetailScreen> {
+  /// In-flight guard: a double tap must not broadcast twice.
+  bool _broadcasting = false;
+
+  /// รัศมีเฝ้าระวังเป็นกิโลเมตร ใช้ทั้งในข้อความเตือนและข้อมูลประกาศ
   static const _radiusKm = 5.0;
 
+  /// สร้างข้อความเตือนภาษาไทยที่จะส่งให้เกษตรกร จากชื่อโรค/ศัตรูพืชของ cluster
   String _message(OutbreakCluster c) =>
       'พบการระบาดของ${c.conditionNameTh}ใกล้พื้นที่ของคุณ '
       '(ในรัศมี ${_radiusKm.toStringAsFixed(0)} กม.) '
       'ตรวจแปลงนาและงดให้น้ำขัง';
 
-  Future<void> _broadcast(
-    BuildContext context,
-    WidgetRef ref,
-    OutbreakCluster c,
-  ) async {
+  /// กดกระจายเตือน -> บันทึกประกาศ (AlertService) + โพสต์ลงฟีดชุมชน แล้วกลับแผนที่
+  /// ขั้นตอน: 1) สร้างประกาศเตือน 2) ประกาศในฟีด 3) รีเฟรชข้อมูล 4) แจ้งผลด้วย SnackBar
+  Future<void> _broadcast(OutbreakCluster c) async {
+    if (_broadcasting) return;
+    setState(() => _broadcasting = true);
+    try {
+      await _doBroadcast(c);
+    } finally {
+      if (mounted) setState(() => _broadcasting = false);
+    }
+  }
+
+  Future<void> _doBroadcast(OutbreakCluster c) async {
+    // ชื่อพื้นที่: ใช้จังหวัดถ้ามี ไม่งั้นใช้ข้อความกลาง
     final area = c.provinceTh ?? 'พื้นที่เฝ้าระวัง';
+    // กันกระจายซ้ำ: มีประกาศที่ยังใช้งานอยู่สำหรับโรคนี้ใน cell เดียวกันแล้ว
+    if (await ref
+        .read(alertServiceProvider)
+        .hasActiveFor(c.conditionId, c.geohash5)) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('มีประกาศเตือนนี้อยู่แล้ว')),
+      );
+      return;
+    }
     await ref.read(alertServiceProvider).broadcast(
-          conditionId: c.conditionId,
-          conditionNameTh: c.conditionNameTh,
+          cluster: c,
           areaLabel: area,
-          provinceTh: c.provinceTh,
-          radiusKm: _radiusKm,
-          pointCount: c.reportCount,
           message: _message(c),
+          radiusKm: _radiusKm,
         );
     // Also publish to the community feed as an official announcement so
     // every farmer sees the verified outbreak in their feed.
@@ -45,9 +81,11 @@ class OutbreakDetailScreen extends ConsumerWidget {
           message: _message(c),
           provinceTh: c.provinceTh,
         );
+    // ล้างแคชฟีดชุมชนและข้อมูลแอดมินให้โหลดใหม่ เพื่อให้ประกาศใหม่ปรากฏ
     ref.invalidate(feedPostsProvider);
     refreshAdmin(ref);
-    if (!context.mounted) return;
+    // กันใช้ context หลังหน้าถูกปิดระหว่างรอ await
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('กระจายเตือน${c.conditionNameTh}ไปยัง$area แล้ว')),
     );
@@ -55,12 +93,13 @@ class OutbreakDetailScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    // Use the passed cluster, or fall back to the first hot cluster (e.g.
-    // after a hot-reload that drops the `extra` payload).
-    final fallback = ref.watch(outbreakClustersProvider).valueOrNull;
-    final c =
-        cluster ?? (fallback?.isNotEmpty == true ? fallback!.first : null);
+  Widget build(BuildContext context) {
+    // Use the passed cluster, or fall back to the first HOT cluster (e.g.
+    // after a hot-reload that drops the `extra` payload); otherwise show an
+    // empty state — never broadcast a mere "watch" cluster by accident.
+    final hot =
+        ref.watch(outbreakClustersProvider).valueOrNull?.where((c) => c.isHot);
+    final c = widget.cluster ?? (hot?.isNotEmpty == true ? hot!.first : null);
 
     return Scaffold(
       appBar: AppBar(
@@ -74,17 +113,18 @@ class OutbreakDetailScreen extends ConsumerWidget {
               cluster: c,
               message: _message(c),
               onClose: () => context.go('/admin/map'),
-              onBroadcast: () => _broadcast(context, ref, c),
+              onBroadcast: _broadcasting ? null : () => _broadcast(c),
             ),
     );
   }
 }
 
+/// เนื้อหาหน้ารายละเอียด: การ์ดเตือน, สถิติ, รายละเอียดเป็นคู่ คีย์-ค่า, ตัวอย่างข้อความ, ปุ่มปิดเคส/กระจายเตือน
 class _Body extends StatelessWidget {
   final OutbreakCluster cluster;
   final String message;
   final VoidCallback onClose;
-  final VoidCallback onBroadcast;
+  final VoidCallback? onBroadcast;
 
   const _Body({
     required this.cluster,
@@ -95,11 +135,11 @@ class _Body extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final affected = cluster.reportCount * 6; // rough reach estimate
     return SafeArea(
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          // ส่วนหัว: การ์ดสีแดงบอกว่าโรค/ศัตรูพืชนี้เข้าเกณฑ์ระบาด
           // Top alert card — redFill bg + redBorder + redInk content
           Container(
             padding: const EdgeInsets.all(14),
@@ -136,25 +176,27 @@ class _Body extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
+          // แถบสถิติ 3 ช่อง (ค่าจริงจาก cluster): จุดรายงาน, ในเซลล์นี้, ช่วงเวลา
           // Stat bar — 3 surfaceMuted tiles
           Row(
             children: [
               _Stat(
-                label: 'จุดที่พบ',
+                label: 'จุดรายงาน',
                 value: '${cluster.reportCount}',
                 color: AppColors.redInk,
               ),
               const SizedBox(width: 8),
-              const _Stat(label: 'รัศมี', value: '5 กม.'),
+              _Stat(label: 'ในเซลล์นี้', value: '${cluster.cellCount}'),
               const SizedBox(width: 8),
-              _Stat(label: 'ใน 7 วัน', value: '${cluster.windowDays} วัน'),
+              _Stat(
+                label: 'ช่วงเวลา (ใน 14 วัน)',
+                value: '${cluster.windowDays} วัน',
+              ),
             ],
           ),
           const SizedBox(height: 16),
-          // Key-value rows with hairline dividers
-          _Kv(label: 'พื้นที่', value: cluster.provinceTh ?? '—'),
-          _Kv(label: 'ผู้ใช้กระทบ', value: '~ $affected ราย'),
-          const _Kv(label: 'ความมั่นใจเฉลี่ย', value: '89%', last: true),
+          // รายละเอียด: พื้นที่ (ไม่แสดงตัวเลขที่ไม่มีในข้อมูลจริง)
+          _Kv(label: 'พื้นที่', value: cluster.provinceTh ?? '—', last: true),
           const SizedBox(height: 16),
           const Text(
             'ตัวอย่างที่จะส่งให้ผู้ใช้',
@@ -164,6 +206,7 @@ class _Body extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
+          // ตัวอย่างการแจ้งเตือนที่เกษตรกรจะเห็น (พรีวิวก่อนกดส่ง)
           // Green preview card — primaryDark bg + white text
           Container(
             padding: const EdgeInsets.all(14),
@@ -207,6 +250,7 @@ class _Body extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 20),
+          // ปุ่มล่าง: ปิดเคส (กลับแผนที่ ไม่ส่งอะไร) / กระจายเตือน (ส่งจริง)
           // Bottom row: ghost OutlinedButton + error ElevatedButton
           Row(
             children: [
@@ -238,6 +282,7 @@ class _Body extends StatelessWidget {
   }
 }
 
+/// ช่องสถิติเล็ก (ชื่อ + ตัวเลข) กว้างเท่ากันในแถวเดียวด้วย Expanded
 class _Stat extends StatelessWidget {
   final String label;
   final String value;
@@ -278,6 +323,7 @@ class _Stat extends StatelessWidget {
   }
 }
 
+/// แถว คีย์-ค่า ชิดซ้าย/ขวา มีเส้นคั่นด้านล่าง ยกเว้นแถวสุดท้าย (last = true)
 class _Kv extends StatelessWidget {
   final String label;
   final String value;

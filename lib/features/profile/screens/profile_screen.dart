@@ -1,3 +1,11 @@
+// ============================================================
+// profile_screen.dart
+// ------------------------------------------------------------
+// ไฟล์นี้ทำอะไร: หน้าโปรไฟล์ของฉัน: สรุปข้อมูลเกษตรกร (ชื่อ จังหวัด ขนาดแปลง) ทางลัดไปประวัติ
+//   การตั้งค่า และปุ่มออกจากระบบ อ่านข้อมูลจาก profileControllerProvider
+//   และเปิด edit_profile_screen.dart เพื่อแก้ไข
+//   หมายเหตุ: ค่าบางส่วน (เบอร์โทร อีเมล สถิติกิจกรรม) เป็นข้อมูลตัวอย่าง (placeholder)
+// ============================================================
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -13,15 +21,20 @@ import 'edit_profile_screen.dart';
 /// settings shortcuts, and activity. The edit pencil (and the header itself)
 /// opens [EditProfileScreen], which owns the actual form and Pasadee
 /// personalization fields.
+///
+///
+/// (ไทย) ใช้ ConsumerWidget เพื่อ watch โปรไฟล์จาก Riverpod
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
+  /// เปิดหน้าแก้ไขโปรไฟล์ด้วย Navigator แบบ push
   Future<void> _openEdit(BuildContext context) {
     return Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => const EditProfileScreen()),
     );
   }
 
+  /// แสดงกล่องยืนยันก่อนออกจากระบบ ถ้ายืนยันจะพากลับหน้า onboarding
   Future<void> _confirmLogout(BuildContext context, WidgetRef ref) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -41,12 +54,14 @@ class ProfileScreen extends ConsumerWidget {
         ],
       ),
     );
+    // ยกเลิก หรือหน้าจอถูกปิดไปแล้ว ไม่ต้องทำต่อ
     if (ok != true || !context.mounted) return;
     context.go('/onboarding');
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // ติดตามโปรไฟล์ปัจจุบัน (null = ยังไม่ได้สร้างโปรไฟล์)
     final profile = ref.watch(profileControllerProvider);
 
     return Scaffold(
@@ -67,8 +82,10 @@ class ProfileScreen extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            // การ์ดตัวตนด้านบน
             _ProfileCard(profile: profile, onEdit: () => _openEdit(context)),
             const SizedBox(height: 20),
+            // หมวดข้อมูลการติดต่อ (เบอร์/อีเมลเป็นค่าตัวอย่าง ที่อยู่ใช้จังหวัดจากโปรไฟล์)
             const _SectionLabel('ข้อมูลการติดต่อ'),
             const SizedBox(height: 8),
             _InfoCard(
@@ -96,6 +113,7 @@ class ProfileScreen extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 20),
+            // หมวดกิจกรรม: ทางลัดไปประวัติการวินิจฉัย
             const _SectionLabel('กิจกรรมของฉัน'),
             const SizedBox(height: 8),
             _InfoCard(
@@ -108,6 +126,7 @@ class ProfileScreen extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 20),
+            // หมวดการตั้งค่า: ภาษาแสดงตามที่เลือกในโปรไฟล์ ที่เหลือพาไปหน้าตั้งค่า
             const _SectionLabel('การตั้งค่า'),
             const SizedBox(height: 8),
             _InfoCard(
@@ -115,7 +134,8 @@ class ProfileScreen extends ConsumerWidget {
                 _InfoRow(
                   icon: Icons.language_outlined,
                   label: 'ภาษา',
-                  value: (profile?.language ?? 'th') == 'en' ? 'English' : 'ไทย',
+                  value:
+                      (profile?.language ?? 'th') == 'en' ? 'English' : 'ไทย',
                   onTap: () => context.push('/settings'),
                 ),
                 _InfoRow(
@@ -132,11 +152,13 @@ class ProfileScreen extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 20),
+            // สรุปตัวเลขกิจกรรม (ค่าตัวอย่าง)
             const _SectionLabel('สรุปกิจกรรม'),
             const SizedBox(height: 8),
             const _ActivityCard(),
             const SizedBox(height: 24),
             OutlinedButton.icon(
+              // ปุ่มออกจากระบบ
               onPressed: () => _confirmLogout(context, ref),
               icon: const Icon(Icons.logout),
               label: const Text('ออกจากระบบ'),
@@ -159,6 +181,9 @@ class ProfileScreen extends ConsumerWidget {
 
 /// Identity card: avatar (with edit badge), name + verified, role, location,
 /// membership, and the two farm-stat tiles.
+///
+///
+/// (ไทย) การ์ดแสดงตัวตนของเกษตรกร
 class _ProfileCard extends StatelessWidget {
   final FarmerProfile? profile;
   final VoidCallback onEdit;
@@ -166,10 +191,11 @@ class _ProfileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final name = (profile?.name.trim().isNotEmpty ?? false)
-        ? profile!.name
-        : 'ชาวนา';
-    final role = profile?.isAdmin == true ? 'เจ้าหน้าที่ควบคุมคุณภาพ' : 'เกษตรกร';
+    // เตรียมข้อมูลแสดงผล: ชื่อ (ถ้าว่างใช้ "ชาวนา"), บทบาท, จังหวัด, ขนาดแปลง
+    final name =
+        (profile?.name.trim().isNotEmpty ?? false) ? profile!.name : 'ชาวนา';
+    final role =
+        profile?.isAdmin == true ? 'เจ้าหน้าที่ควบคุมคุณภาพ' : 'เกษตรกร';
     final province = profile?.provinceTh;
     final size = profile?.farmSizeRai;
 
@@ -197,8 +223,11 @@ class _ProfileCard extends StatelessWidget {
                         color: AppColors.greenFill,
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(Icons.person,
-                          color: AppColors.primaryDark, size: 34,),
+                      child: const Icon(
+                        Icons.person,
+                        color: AppColors.primaryDark,
+                        size: 34,
+                      ),
                     ),
                     Positioned(
                       right: -2,
@@ -209,10 +238,14 @@ class _ProfileCard extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: AppColors.primary,
                           shape: BoxShape.circle,
-                          border: Border.all(color: AppColors.surface, width: 2),
+                          border:
+                              Border.all(color: AppColors.surface, width: 2),
                         ),
-                        child: const Icon(Icons.edit,
-                            color: Colors.white, size: 12,),
+                        child: const Icon(
+                          Icons.edit,
+                          color: Colors.white,
+                          size: 12,
+                        ),
                       ),
                     ),
                   ],
@@ -236,8 +269,11 @@ class _ProfileCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 5),
-                        const Icon(Icons.verified,
-                            color: AppColors.primary, size: 18,),
+                        const Icon(
+                          Icons.verified,
+                          color: AppColors.primary,
+                          size: 18,
+                        ),
                       ],
                     ),
                     Text(
@@ -250,12 +286,17 @@ class _ProfileCard extends StatelessWidget {
                     const SizedBox(height: 6),
                     Row(
                       children: [
-                        const Icon(Icons.location_on_outlined,
-                            size: 14, color: AppColors.textMuted,),
+                        const Icon(
+                          Icons.location_on_outlined,
+                          size: 14,
+                          color: AppColors.textMuted,
+                        ),
                         const SizedBox(width: 4),
                         Expanded(
                           child: Text(
-                            province == null ? 'ยังไม่ระบุจังหวัด' : 'จ.$province',
+                            province == null
+                                ? 'ยังไม่ระบุจังหวัด'
+                                : 'จ.$province',
                             style: const TextStyle(
                               fontSize: 12,
                               color: AppColors.textMuted,
@@ -266,7 +307,8 @@ class _ProfileCard extends StatelessWidget {
                     ),
                     const Text(
                       'สมาชิกตั้งแต่ 15 พ.ค. 2567',
-                      style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+                      style:
+                          TextStyle(fontSize: 11, color: AppColors.textMuted),
                     ),
                   ],
                 ),
@@ -299,12 +341,16 @@ class _ProfileCard extends StatelessWidget {
   }
 }
 
+/// ช่องสถิติเล็ก (ไอคอน + ป้าย + ค่า) ในการ์ดโปรไฟล์
 class _StatTile extends StatelessWidget {
   final IconData icon;
   final String label;
   final String value;
-  const _StatTile(
-      {required this.icon, required this.label, required this.value,});
+  const _StatTile({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -325,7 +371,9 @@ class _StatTile extends StatelessWidget {
                 Text(
                   label,
                   style: const TextStyle(
-                      fontSize: 11, color: AppColors.textSecondary,),
+                    fontSize: 11,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
                 Text(
                   value,
@@ -344,6 +392,7 @@ class _StatTile extends StatelessWidget {
   }
 }
 
+/// ป้ายหัวข้อของแต่ละหมวด
 class _SectionLabel extends StatelessWidget {
   final String text;
   const _SectionLabel(this.text);
@@ -361,6 +410,7 @@ class _SectionLabel extends StatelessWidget {
   }
 }
 
+/// กล่องรวมแถวข้อมูลหลายแถว คั่นด้วยเส้นแบ่ง
 class _InfoCard extends StatelessWidget {
   final List<_InfoRow> rows;
   const _InfoCard({required this.rows});
@@ -387,6 +437,7 @@ class _InfoCard extends StatelessWidget {
   }
 }
 
+/// แถวข้อมูลหนึ่งแถว (ไอคอน ป้าย ค่า) แตะได้เมื่อกำหนด [onTap]
 class _InfoRow extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -420,7 +471,9 @@ class _InfoRow extends StatelessWidget {
             Text(
               label,
               style: const TextStyle(
-                  fontSize: 14, color: AppColors.textSecondary,),
+                fontSize: 14,
+                color: AppColors.textSecondary,
+              ),
             ),
             const Spacer(),
             if (value != null)
@@ -429,12 +482,17 @@ class _InfoRow extends StatelessWidget {
                   value!,
                   textAlign: TextAlign.right,
                   style: const TextStyle(
-                      fontSize: 13, color: AppColors.textPrimary,),
+                    fontSize: 13,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
               ),
             const SizedBox(width: 6),
-            const Icon(Icons.chevron_right,
-                size: 20, color: AppColors.textMuted,),
+            const Icon(
+              Icons.chevron_right,
+              size: 20,
+              color: AppColors.textMuted,
+            ),
           ],
         ),
       ),
@@ -443,6 +501,9 @@ class _InfoRow extends StatelessWidget {
 }
 
 /// Activity summary — four counters on a soft green fill.
+///
+///
+/// (ไทย) ตัวเลขในการ์ดนี้เป็นค่าตัวอย่าง ยังไม่ได้ดึงจากข้อมูลจริง
 class _ActivityCard extends StatelessWidget {
   const _ActivityCard();
 
@@ -457,29 +518,41 @@ class _ActivityCard extends StatelessWidget {
       child: const Row(
         children: [
           _ActivityStat(
-              icon: Icons.description_outlined,
-              value: '24',
-              label: 'คำแนะนำที่ได้รับ',),
+            icon: Icons.description_outlined,
+            value: '24',
+            label: 'คำแนะนำที่ได้รับ',
+          ),
           _ActivityStat(
-              icon: Icons.chat_bubble_outline, value: '8', label: 'สอบถาม',),
+            icon: Icons.chat_bubble_outline,
+            value: '8',
+            label: 'สอบถาม',
+          ),
           _ActivityStat(
-              icon: Icons.bookmark_border,
-              value: '5',
-              label: 'บทความที่บันทึก',),
+            icon: Icons.bookmark_border,
+            value: '5',
+            label: 'บทความที่บันทึก',
+          ),
           _ActivityStat(
-              icon: Icons.thumb_up_outlined, value: '12', label: 'ถูกใจ',),
+            icon: Icons.thumb_up_outlined,
+            value: '12',
+            label: 'ถูกใจ',
+          ),
         ],
       ),
     );
   }
 }
 
+/// ตัวนับกิจกรรมหนึ่งช่อง (ไอคอน ตัวเลข ป้าย)
 class _ActivityStat extends StatelessWidget {
   final IconData icon;
   final String value;
   final String label;
-  const _ActivityStat(
-      {required this.icon, required this.value, required this.label,});
+  const _ActivityStat({
+    required this.icon,
+    required this.value,
+    required this.label,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -500,7 +573,8 @@ class _ActivityStat extends StatelessWidget {
           Text(
             label,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 10, color: AppColors.textSecondary),
+            style:
+                const TextStyle(fontSize: 10, color: AppColors.textSecondary),
           ),
         ],
       ),

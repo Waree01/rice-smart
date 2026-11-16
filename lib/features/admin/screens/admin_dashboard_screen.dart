@@ -1,3 +1,11 @@
+// ============================================================
+// admin_dashboard_screen.dart
+// ------------------------------------------------------------
+// ไฟล์นี้ทำอะไร: หน้าแรกของแอดมิน (แท็บแดชบอร์ด) แสดงตัวเลขสรุป: จำนวนรอตรวจ, ติดป้ายวันนี้, ผู้ใช้, ความแม่นโมเดล
+// และเมนูไปหน้าจัดการต่าง ๆ ผ่าน go_router อ่านข้อมูลจาก admin_providers.dart
+// ใช้ AdminBottomNav เป็นแถบนำทางด้านล่างร่วมกับหน้าแอดมินอื่น
+// ============================================================
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,6 +18,7 @@ import '../widgets/admin_bottom_nav.dart';
 /// Admin dashboard (mockup screen 7) — quality-control + data-labeling
 /// home. Shows headline stats and a management menu. Demo data is seeded
 /// once on first open via [adminSeedProvider].
+/// เป็น ConsumerWidget เพราะต้อง watch หลาย provider แต่ไม่มี state ภายในตัวเอง
 class AdminDashboardScreen extends ConsumerWidget {
   const AdminDashboardScreen({super.key});
 
@@ -17,12 +26,14 @@ class AdminDashboardScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Kick the one-shot demo seeding; the FutureProviders below refresh
     // automatically once it completes because they're invalidated there.
+    // ส่วนข้อมูล: watch provider ที่หน้านี้ใช้ (ค่าเปลี่ยน -> build ใหม่อัตโนมัติ)
     final seed = ref.watch(adminSeedProvider);
     final stats = ref.watch(reviewStatsProvider);
     final users = ref.watch(usersProvider);
     final clusters = ref.watch(outbreakClustersProvider);
     final dataset = ref.watch(trainingSamplesProvider);
 
+    // ตัวเลขสรุป: ใช้ valueOrNull เพื่อให้ขณะโหลด/error แสดงค่าเริ่มต้น (0) แทนที่จะพัง
     final pending = stats.valueOrNull?.pending ?? 0;
     final labeledToday = stats.valueOrNull?.labeledToday ?? 0;
     final accuracy = stats.valueOrNull?.modelAccuracy;
@@ -30,6 +41,7 @@ class AdminDashboardScreen extends ConsumerWidget {
     final outbreakCount = clusters.valueOrNull?.length ?? 0;
     final datasetCount = dataset.valueOrNull?.length ?? 0;
 
+    // โครงหน้า: AppBar (ปุ่มรีเฟรช) + เนื้อหา + แถบนำทางล่าง
     return Scaffold(
       appBar: AppBar(
         title: const Text('แอดมิน'),
@@ -44,11 +56,13 @@ class AdminDashboardScreen extends ConsumerWidget {
           ),
         ],
       ),
+      // ระหว่างใส่ข้อมูลตัวอย่างครั้งแรก แสดงวงโหลดก่อน
       body: seed.isLoading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                // การ์ดตัวเลขสรุป 2x2 (shrinkWrap + ไม่เลื่อนเอง เพราะอยู่ใน ListView)
                 GridView.count(
                   crossAxisCount: 2,
                   shrinkWrap: true,
@@ -82,6 +96,7 @@ class AdminDashboardScreen extends ConsumerWidget {
                   ],
                 ),
                 const SizedBox(height: 20),
+                // หัวข้อเมนูจัดการ
                 const Text(
                   'เมนูจัดการ',
                   style: TextStyle(
@@ -92,6 +107,7 @@ class AdminDashboardScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 4),
                 _MenuRow(
+                  // เมนู: คิวรอตรวจสอบ -> /admin/review (badge = จำนวนที่รออยู่)
                   icon: Icons.inbox_outlined,
                   iconColor: AppColors.adminAmber,
                   title: 'คิวรอตรวจสอบ',
@@ -102,6 +118,7 @@ class AdminDashboardScreen extends ConsumerWidget {
                   onTap: () => context.go('/admin/review'),
                 ),
                 _MenuRow(
+                  // เมนู: ติดป้ายข้อมูล (active learning) -> /admin/labeling
                   icon: Icons.label_outline,
                   iconColor: AppColors.primary,
                   title: 'ติดป้ายข้อมูล',
@@ -109,6 +126,7 @@ class AdminDashboardScreen extends ConsumerWidget {
                   onTap: () => context.go('/admin/labeling'),
                 ),
                 _MenuRow(
+                  // เมนู: ชุดข้อมูลเทรน -> /admin/dataset (badge = จำนวนตัวอย่าง)
                   icon: Icons.dataset_outlined,
                   iconColor: AppColors.adminTeal,
                   title: 'ชุดข้อมูลเทรน',
@@ -119,6 +137,7 @@ class AdminDashboardScreen extends ConsumerWidget {
                   onTap: () => context.go('/admin/dataset'),
                 ),
                 _MenuRow(
+                  // เมนู: แผนที่เฝ้าระวัง -> /admin/map (badge = จำนวนจุดระบาด)
                   icon: Icons.map_outlined,
                   iconColor: AppColors.error,
                   title: 'แผนที่เฝ้าระวัง',
@@ -129,6 +148,7 @@ class AdminDashboardScreen extends ConsumerWidget {
                   onTap: () => context.go('/admin/map'),
                 ),
                 _MenuRow(
+                  // เมนู: จัดการผู้ใช้ -> /admin/users
                   icon: Icons.people_outline,
                   iconColor: AppColors.adminBlue,
                   title: 'จัดการผู้ใช้',
@@ -142,6 +162,7 @@ class AdminDashboardScreen extends ConsumerWidget {
   }
 }
 
+/// การ์ดตัวเลขสรุป 1 ใบ: ป้ายชื่อเล็กด้านบน ตัวเลขใหญ่สีตามความหมายด้านล่าง
 class _MetricCard extends StatelessWidget {
   final String label;
   final String value;
@@ -184,6 +205,8 @@ class _MetricCard extends StatelessWidget {
   }
 }
 
+/// แถวเมนูหนึ่งรายการ (ไอคอน + ชื่อ + คำอธิบาย) มี badge ตัวเลขทางขวาได้
+/// ถ้าไม่มี badge จะแสดงลูกศร chevron แทน
 class _MenuRow extends StatelessWidget {
   final IconData icon;
   final Color iconColor;
@@ -219,6 +242,7 @@ class _MenuRow extends StatelessWidget {
           subtitle,
           style: const TextStyle(color: AppColors.textMuted),
         ),
+        // ขวาสุด: badge สีตามหมวด หรือ chevron ถ้าไม่มีตัวเลข
         trailing: badge != null
             ? Container(
                 padding:

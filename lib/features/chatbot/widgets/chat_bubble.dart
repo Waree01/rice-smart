@@ -1,3 +1,11 @@
+// ============================================================
+// chat_bubble.dart
+// ------------------------------------------------------------
+// ไฟล์นี้ทำอะไร: วิดเจ็ตฟองข้อความแชตหนึ่งฟอง ใช้ในหน้า chatbot_screen.dart
+// ผู้ใช้อยู่ขวา (สีหลัก) พัสดีอยู่ซ้าย (สีเทา) ข้อความผิดพลาดใช้สีแดง
+// คำตอบของพัสดีแสดงเป็น Markdown และมีแอนิเมชันจุดสามจุดระหว่างรอคำตอบ
+// ============================================================
+
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 
@@ -5,15 +13,18 @@ import '../../../core/theme/app_colors.dart';
 import '../../../models/chat_message.dart';
 
 /// One chat message bubble — user on the right, Pasadee on the left.
+/// ข้อมูลของข้อความ (บทบาท เนื้อหา สถานะกำลังโหลด/ผิดพลาด ผู้ให้บริการ LLM)
 class ChatBubble extends StatelessWidget {
   final ChatMessage message;
   const ChatBubble({super.key, required this.message});
 
   @override
   Widget build(BuildContext context) {
+    // กำหนดฝั่งของฟอง (ขวา = ผู้ใช้, ซ้าย = พัสดี)
     final isUser = message.role == ChatRole.user;
     final align = isUser ? Alignment.centerRight : Alignment.centerLeft;
 
+    // เลือกสีพื้นฟอง: ผิดพลาด = แดง, ผู้ใช้ = สีหลัก, พัสดี = เทา
     final Color bg;
     if (message.isError) {
       bg = AppColors.redFill;
@@ -33,6 +44,7 @@ class ChatBubble extends StatelessWidget {
       bottomRight: Radius.circular(isUser ? 3 : 12),
     );
 
+    // ตัวฟอง: จำกัดความกว้าง 78% ของจอ เพื่อให้ข้อความยาวขึ้นบรรทัดใหม่
     return Align(
       alignment: align,
       child: Container(
@@ -49,6 +61,7 @@ class ChatBubble extends StatelessWidget {
           crossAxisAlignment:
               isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
           children: [
+            // เนื้อหา: กำลังโหลด = จุดกระพริบ / ผู้ใช้ = ข้อความธรรมดา / พัสดี = Markdown (เลือกคัดลอกได้)
             if (message.isLoading)
               const _TypingIndicator()
             else if (isUser)
@@ -73,6 +86,7 @@ class ChatBubble extends StatelessWidget {
                   ),
                 ),
               ),
+            // ป้ายบอกว่าคำตอบมาจาก LLM เจ้าไหน (ใช้เปรียบเทียบคุณภาพในงานวิจัย)
             if (!isUser && message.provider != null && !message.isLoading) ...[
               const SizedBox(height: 6),
               Text(
@@ -91,6 +105,7 @@ class ChatBubble extends StatelessWidget {
   }
 }
 
+/// แอนิเมชัน "กำลังพิมพ์" แบบจุดสามจุดไล่ความจางทีละจุด แสดงตอนรอคำตอบจาก LLM
 class _TypingIndicator extends StatefulWidget {
   const _TypingIndicator();
   @override
@@ -99,6 +114,7 @@ class _TypingIndicator extends StatefulWidget {
 
 class _TypingIndicatorState extends State<_TypingIndicator>
     with SingleTickerProviderStateMixin {
+  /// ตัวควบคุมแอนิเมชันที่วนซ้ำทุก 1.2 วินาที
   late final AnimationController _ctrl;
 
   @override
@@ -110,6 +126,7 @@ class _TypingIndicatorState extends State<_TypingIndicator>
     )..repeat();
   }
 
+  /// คืนทรัพยากรของ AnimationController เพื่อกัน memory leak
   @override
   void dispose() {
     _ctrl.dispose();
@@ -118,6 +135,7 @@ class _TypingIndicatorState extends State<_TypingIndicator>
 
   @override
   Widget build(BuildContext context) {
+    // วาดจุด 3 จุด แต่ละจุดเลื่อนเฟสต่างกันตามลำดับ i ทำให้ดูเหมือนคลื่น
     return AnimatedBuilder(
       animation: _ctrl,
       builder: (context, _) {

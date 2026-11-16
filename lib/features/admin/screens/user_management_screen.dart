@@ -1,3 +1,11 @@
+// ============================================================
+// user_management_screen.dart
+// ------------------------------------------------------------
+// ไฟล์นี้ทำอะไร: หน้าจัดการผู้ใช้ของแอดมิน: ดูรายชื่อบัญชี เปลี่ยนบทบาท (ผู้ใช้/แอดมิน) ระงับหรือคืนสิทธิ์ และเพิ่มแอดมินใหม่
+// ทำงานผ่าน UserDirectoryService (admin_providers.dart) และรีเฟรช usersProvider หลังแก้ทุกครั้ง
+// ใช้ AdminBottomNav เป็นแถบนำทางด้านล่าง
+// ============================================================
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,11 +17,14 @@ import '../widgets/admin_bottom_nav.dart';
 
 /// User management (mockup screen 10) — view accounts, toggle role and
 /// suspension, add a new admin.
+/// เป็น ConsumerWidget: watch รายชื่อผู้ใช้ และมี handler สำหรับเพิ่ม/แก้ไขผู้ใช้
 class UserManagementScreen extends ConsumerWidget {
   const UserManagementScreen({super.key});
 
+  /// เปิด dialog กรอกชื่อ แล้วเพิ่มบัญชีแอดมินใหม่ผ่าน service
   Future<void> _addAdmin(BuildContext context, WidgetRef ref) async {
     final ctrl = TextEditingController();
+    // dialog ส่งค่ากลับเป็นชื่อที่ trim แล้ว (ยกเลิก = null)
     final name = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -38,11 +49,13 @@ class UserManagementScreen extends ConsumerWidget {
         ],
       ),
     );
+    // ยกเลิกหรือไม่กรอกชื่อ -> ไม่ทำอะไร; ไม่เช่นนั้นเพิ่มแล้วโหลดรายชื่อใหม่
     if (name == null || name.isEmpty) return;
     await ref.read(userDirectoryServiceProvider).addAdmin(name);
     ref.invalidate(usersProvider);
   }
 
+  /// เปิด bottom sheet ของผู้ใช้หนึ่งคน: สลับบทบาท และระงับ/คืนสิทธิ์ แต่ละปุ่มบันทึกแล้วปิด sheet
   Future<void> _editUser(
     BuildContext context,
     WidgetRef ref,
@@ -63,6 +76,7 @@ class UserManagementScreen extends ConsumerWidget {
               subtitle: Text('${user.roleLabelTh} · ${user.statusLabelTh}'),
             ),
             const Divider(height: 1),
+            // ตัวเลือกบทบาท: ผู้ใช้ทั่วไป -> ตั้งเป็นแอดมินได้, แอดมิน -> ลดเป็นผู้ใช้ได้
             if (user.role == UserRole.user)
               ListTile(
                 leading: const Icon(Icons.shield_outlined),
@@ -83,6 +97,7 @@ class UserManagementScreen extends ConsumerWidget {
                   if (ctx.mounted) Navigator.pop(ctx);
                 },
               ),
+            // ตัวเลือกสถานะ: บัญชีปกติ -> ระงับได้, บัญชีที่ถูกระงับ -> คืนสิทธิ์ได้
             if (user.status == UserStatus.active)
               ListTile(
                 leading: const Icon(Icons.block, color: AppColors.error),
@@ -112,6 +127,7 @@ class UserManagementScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // รายชื่อผู้ใช้ (AsyncValue)
     final users = ref.watch(usersProvider);
 
     return Scaffold(
@@ -124,6 +140,7 @@ class UserManagementScreen extends ConsumerWidget {
           onPressed: () => context.go('/admin'),
         ),
       ),
+      // เนื้อหา: กำลังโหลด / error / รายการผู้ใช้ + ปุ่มเพิ่มแอดมินด้านล่าง
       body: users.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('โหลดผู้ใช้ไม่สำเร็จ: $e')),
@@ -136,6 +153,7 @@ class UserManagementScreen extends ConsumerWidget {
                 itemCount: list.length,
                 separatorBuilder: (_, __) =>
                     const Divider(height: 1, color: AppColors.border),
+                // แตะแถวผู้ใช้เพื่อเปิดเมนูแก้ไขบทบาท/สถานะ
                 itemBuilder: (_, i) => _UserTile(
                   user: list[i],
                   onTap: () => _editUser(context, ref, list[i]),
@@ -147,6 +165,7 @@ class UserManagementScreen extends ConsumerWidget {
                 padding: const EdgeInsets.all(16),
                 child: SizedBox(
                   width: double.infinity,
+                  // ปุ่มเพิ่มแอดมิน
                   child: OutlinedButton.icon(
                     onPressed: () => _addAdmin(context, ref),
                     icon: const Icon(Icons.person_add_alt),
@@ -163,6 +182,7 @@ class UserManagementScreen extends ConsumerWidget {
   }
 }
 
+/// แถวผู้ใช้ 1 คน: อวาตาร์อักษรย่อ, ชื่อ, ข้อมูลรอง, ป้ายบทบาท/ระงับ (สีตามสถานะ)
 class _UserTile extends StatelessWidget {
   final AppUser user;
   final VoidCallback onTap;
@@ -173,6 +193,7 @@ class _UserTile extends StatelessWidget {
     final suspended = user.status == UserStatus.suspended;
     final isAdmin = user.role == UserRole.admin;
 
+    // สีอวาตาร์: ระงับ = แดง, แอดมิน = น้ำเงิน, ผู้ใช้ทั่วไป = เขียว
     // Avatar fill/ink by role
     final Color avatarFill;
     final Color avatarInk;
@@ -187,6 +208,7 @@ class _UserTile extends StatelessWidget {
       avatarInk = AppColors.greenInk;
     }
 
+    // ป้ายสถานะ/บทบาท ใช้ชุดสีเดียวกัน (ถ้าถูกระงับจะแสดง "ระงับ" แทนบทบาท)
     // Badge fill/ink by role
     final Color badgeFill;
     final Color badgeInk;
@@ -205,6 +227,7 @@ class _UserTile extends StatelessWidget {
       badgeText = user.roleLabelTh;
     }
 
+    // ข้อความรอง: ระงับ -> บอกว่าถูกระงับ, แอดมินที่เคยติดป้าย -> จำนวนรูปที่ติดป้าย, อื่น ๆ -> จังหวัด
     final subtitle = suspended
         ? 'ถูกระงับ'
         : isAdmin && user.labelCount > 0
@@ -251,6 +274,7 @@ class _UserTile extends StatelessWidget {
     );
   }
 
+  /// ตัดอักษรย่อสำหรับแสดงในอวาตาร์ (ตัดข้อความในวงเล็บทิ้งก่อน)
   static String _initials(String name) {
     final cleaned = name.replaceAll(RegExp(r'\(.*\)'), '').trim();
     if (cleaned.isEmpty) return '?';

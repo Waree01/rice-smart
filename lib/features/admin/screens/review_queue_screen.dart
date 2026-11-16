@@ -1,3 +1,11 @@
+// ============================================================
+// review_queue_screen.dart
+// ------------------------------------------------------------
+// ไฟล์นี้ทำอะไร: หน้าคิวรอตรวจสอบของแอดมิน: รายการภาพที่ AI มั่นใจต่ำและรอคนตรวจ อ่านจาก pendingReviewProvider
+// ใน admin_providers.dart กดปุ่ม "เริ่มตรวจสอบ" เพื่อไปหน้าติดป้าย (data_labeling_screen.dart)
+// ใช้ AdminBottomNav เป็นแถบนำทางด้านล่าง
+// ============================================================
+
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -12,11 +20,13 @@ import '../widgets/admin_bottom_nav.dart';
 /// Review queue (mockup screen 8) — images the classifier was unsure
 /// about, waiting for a human label. Tapping "เริ่มตรวจสอบ" opens the
 /// active-learning labeller.
+/// เป็น ConsumerWidget: watch คิวที่รอตรวจแล้วแสดงตามสถานะ loading/error/data
 class ReviewQueueScreen extends ConsumerWidget {
   const ReviewQueueScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // คิวตัวอย่างที่รอตรวจ (AsyncValue)
     final pending = ref.watch(pendingReviewProvider);
 
     return Scaffold(
@@ -29,6 +39,7 @@ class ReviewQueueScreen extends ConsumerWidget {
           onPressed: () => context.go('/admin'),
         ),
       ),
+      // เนื้อหา: กำลังโหลด / error / ว่าง (_EmptyQueue) / มีรายการ
       body: pending.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('โหลดคิวไม่สำเร็จ: $e')),
@@ -36,6 +47,7 @@ class ReviewQueueScreen extends ConsumerWidget {
           if (samples.isEmpty) {
             return const _EmptyQueue();
           }
+          // ส่วนหัวนับจำนวน + รายการ + ปุ่มเริ่มตรวจสอบ (ปักไว้ล่างสุด)
           return Column(
             children: [
               Padding(
@@ -62,6 +74,7 @@ class ReviewQueueScreen extends ConsumerWidget {
                   padding: const EdgeInsets.all(16),
                   child: SizedBox(
                     width: double.infinity,
+                    // กดแล้วไปหน้าติดป้ายเพื่อไล่ตรวจทีละภาพ
                     child: ElevatedButton.icon(
                       onPressed: () => context.go('/admin/labeling'),
                       icon: const Icon(Icons.arrow_forward),
@@ -79,12 +92,14 @@ class ReviewQueueScreen extends ConsumerWidget {
   }
 }
 
+/// แถวรายการตัวอย่าง 1 แถว: รูปย่อ, สิ่งที่ AI ทาย + ความมั่นใจ, ป้าย "รอตรวจ"
 class _QueueTile extends StatelessWidget {
   final ReviewSample sample;
   const _QueueTile({required this.sample});
 
   @override
   Widget build(BuildContext context) {
+    // สีของรูปย่อตามชนิด: ศัตรูพืช = เหลือง, โรคข้าว = เขียว
     // icon fill/ink based on sample type
     final Color thumbFill;
     final Color thumbInk;
@@ -134,6 +149,7 @@ class _QueueTile extends StatelessWidget {
   }
 }
 
+/// รูปย่อ: ใช้ไฟล์รูปจริงถ้ามี ไม่งั้นแสดงกล่องสีพร้อมไอคอนตามชนิด
 class _Thumb extends StatelessWidget {
   final ReviewSample sample;
   final Color fill;
@@ -172,6 +188,7 @@ class _Thumb extends StatelessWidget {
   }
 }
 
+/// สถานะคิวว่าง: AI มั่นใจกับทุกภาพแล้ว ไม่มีอะไรให้ตรวจ
 class _EmptyQueue extends StatelessWidget {
   const _EmptyQueue();
   @override

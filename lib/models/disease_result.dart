@@ -1,11 +1,22 @@
+// ============================================================
+// models/disease_result.dart
+// ------------------------------------------------------------
+// โมเดลผลลัพธ์จากตัวจำแนกโรคข้าว (DiseaseResult) และระดับความรุนแรง (DiseaseSeverity)
+// มีตัวช่วยแปลงระดับเป็นสีและข้อความภาษาไทย ใช้ในหน้าตรวจโรคและหน้าผลลัพธ์
+// ============================================================
+
 import 'package:flutter/material.dart';
 
 import '../core/theme/app_colors.dart';
 
 /// Severity band returned by the disease classifier.
+///
+/// (ภาษาไทย) ระดับความรุนแรงของโรค: เล็กน้อย, ปานกลาง, รุนแรง, วิกฤต
 enum DiseaseSeverity { low, medium, high, critical }
 
 /// Classifier output for a single image inference.
+///
+/// (ภาษาไทย) ผลการวิเคราะห์ภาพใบข้าวหนึ่งภาพ: ชื่อโรค ความมั่นใจ ความรุนแรง และคำแนะนำ
 class DiseaseResult {
   /// Localized Thai disease name, e.g. "โรคไหม้".
   final String diseaseName;
@@ -42,6 +53,7 @@ class DiseaseResult {
   });
 
   /// Colour token for the severity badge.
+  // แปลงระดับความรุนแรงเป็นสีจาก AppColors
   Color get severityColor {
     switch (severity) {
       case DiseaseSeverity.low:
@@ -56,6 +68,7 @@ class DiseaseResult {
   }
 
   /// Thai label for the severity band.
+  // แปลงระดับความรุนแรงเป็นข้อความภาษาไทย
   String get severityLabelTh {
     switch (severity) {
       case DiseaseSeverity.low:

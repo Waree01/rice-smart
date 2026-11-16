@@ -1,4 +1,13 @@
+// ============================================================
+// models/pest_result.dart
+// ------------------------------------------------------------
+// โมเดลผลลัพธ์การระบุศัตรูพืช: PestDetection (ศัตรูพืชหนึ่งตัวที่ตรวจพบ) และ PestResult
+// (ผลรวมของการวิเคราะห์หนึ่งครั้ง) ใช้ในหน้าระบุศัตรูพืช
+// ============================================================
+
 /// A single pest identified by the on-device classifier.
+///
+/// (ภาษาไทย) ศัตรูพืชหนึ่งรายการที่โมเดลจำแนกได้ พร้อมความมั่นใจและกรอบตำแหน่ง
 class PestDetection {
   /// Canonical class id, e.g. "brown_planthopper" (matches pest_labels.txt
   /// and the KnowledgeBase / CanonicalLabels id).
@@ -28,6 +37,8 @@ class PestDetection {
 }
 
 /// Aggregated result from one pest inference run.
+///
+/// (ภาษาไทย) ผลรวมของการวิเคราะห์ภาพหนึ่งครั้ง — รายการที่ตรวจพบ คำแนะนำ และเวลา
 class PestResult {
   final List<PestDetection> detections;
   final String? imagePath;
@@ -43,7 +54,9 @@ class PestResult {
     this.imagePath,
   });
 
+  /// ผลลำดับแรก (ความมั่นใจสูงสุด) หรือ null ถ้าไม่พบอะไร
   PestDetection? get primary => detections.isEmpty ? null : detections.first;
 
+  /// จริงเมื่อไม่พบศัตรูพืชเลย
   bool get isEmpty => detections.isEmpty;
 }

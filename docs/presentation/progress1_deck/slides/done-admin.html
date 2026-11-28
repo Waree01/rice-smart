@@ -1,0 +1,33 @@
+<section id="done-admin" data-transition="fade">
+<p class="eyebrow">3 · งานที่ทำเสร็จแล้ว</p>
+<h2>ฝั่งแอดมินและ Backend บน Firebase ทำงานจริง</h2>
+<div class="cols">
+<div class="col">
+<div class="card">
+<h3>แอดมิน · 8 หน้าจอ</h3>
+<ul>
+<li>เข้าสู่ระบบแอดมิน ตรวจสิทธิ์ด้วย custom claim ฝั่งเซิร์ฟเวอร์ (ไม่มีรหัสฝังในแอป)</li>
+<li>แดชบอร์ดสรุปรายงาน คลัสเตอร์ และคิวตรวจทาน</li>
+<li>คิวตรวจทานภาพที่โมเดลมั่นใจต่ำกว่า 75% → ติดป้ายกำกับ</li>
+<li>จัดการชุดข้อมูลฝึกโมเดล (เพิ่ม แก้ ลบ ตัวอย่าง)</li>
+<li>แผนที่การระบาด (flutter_map) วงกลมรายคลัสเตอร์ + หน้ารายละเอียด → กดกระจายแจ้งเตือน</li>
+<li>จัดการบัญชีผู้ใช้ ระงับ/คืนสิทธิ์</li>
+</ul>
+</div>
+</div>
+<div class="col">
+<div class="card gold">
+<h3>Backend · Firebase (asia-southeast1)</h3>
+<ul>
+<li>Firestore 6 collection: users · reports · clusters · alerts · review_samples · posts</li>
+<li>Cloud Storage เก็บรูปโพสต์และรูปคิวตรวจทาน</li>
+<li>Cloud Functions 5 ตัว: จัดกลุ่มการระบาดด้วย geohash (onReportWritten) · ส่ง FCM ตามพื้นที่ (onAlertCreated) · ป้ายกำกับ → ชุดข้อมูลฝึก (onReviewSampleLabeled) · ล้างข้อมูลหมดอายุ (expireStale) · ตั้งสิทธิ์แอดมิน (setAdminRole)</li>
+<li>Security Rules ตรวจทุก field และบทบาท · Composite indexes · Emulator</li>
+<li>กฎคลัสเตอร์: 2 รายงานในเซลล์เดียวกัน = เฝ้าระวัง · 3 ขึ้นไป = ระบาด (หน้าต่าง 14 วัน)</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="foot"><p>RiceSmart · รายงานความคืบหน้าครั้งที่ 1 · สเปก: docs/BACKEND_DESIGN.md</p><p class="pg"></p></div>
+<aside>ห่วงโซ่ active learning คือจุดที่แสดงความคิดริเริ่ม: ภาพที่โมเดลไม่มั่นใจเข้าคิว แอดมินติดป้าย แล้วกลายเป็นข้อมูลฝึกรอบถัดไปอัตโนมัติผ่าน Cloud Function</aside>
+</section>

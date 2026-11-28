@@ -1,0 +1,23 @@
+<section id="disease-cm" data-transition="fade">
+<h2>โมเดลโรคใบข้าว: Confusion matrix</h2>
+<div class="cols">
+<div class="col">
+<table>
+<tr class="head"><th style="width:22%">จริง \ ทาย</th><th style="width:15.6%" class="num">ไหม้</th><th style="width:15.6%" class="num">ใบจุด</th><th style="width:15.6%" class="num">ขอบใบแห้ง</th><th style="width:15.6%" class="num">ตุงโกร</th><th style="width:15.6%" class="num">ปกติ</th></tr>
+<tr><td>ไหม้</td><td class="num hi">209</td><td class="num">10</td><td class="num">12</td><td class="num warn">17</td><td class="num">2</td></tr>
+<tr class="band"><td>ใบจุด</td><td class="num">4</td><td class="num hi">221</td><td class="num">13</td><td class="num">12</td><td class="num">0</td></tr>
+<tr><td>ขอบใบแห้ง</td><td class="num">6</td><td class="num warn">14</td><td class="num hi">180</td><td class="num">5</td><td class="num">2</td></tr>
+<tr class="band"><td>ตุงโกร</td><td class="num">8</td><td class="num">9</td><td class="num">5</td><td class="num hi">215</td><td class="num">4</td></tr>
+<tr><td>ปกติ</td><td class="num">3</td><td class="num">6</td><td class="num">9</td><td class="num">5</td><td class="num hi">227</td></tr>
+</table>
+<p class="muted">แถว = คลาสจริง · คอลัมน์ = คลาสที่โมเดลทาย · ตัวเลขทแยงคือทายถูก</p>
+</div>
+<div class="col">
+<div class="note"><h3>สับสนมากสุด: ไหม้ → ตุงโกร (17 รูป, 6.8%)</h3><p>โรคไหม้ระยะใบเหลืองดูคล้ายตุงโกร ซึ่งทำให้ใบเหลืองส้มเช่นกัน recall ของโรคไหม้จึงต่ำสุด (0.836)</p></div>
+<div class="note"><h3>ขอบใบแห้ง → ใบจุด (14 รูป)</h3><p>ทั้งสองมีรอยสีน้ำตาลบนใบ ต่างกันที่ตำแหน่ง (ขอบใบ กับ จุดกระจาย) ซึ่งรูปมุมแคบแยกยาก</p></div>
+<div class="note"><h3>ใบปกติแทบไม่ปนกับโรค</h3><p>ทายใบปกติผิดเป็นโรคเพียง 23 จาก 250 รูป และทายโรคเป็นปกติเพียง 8 จาก 948 รูป (0.8%) จึงเสี่ยงน้อยที่จะพลาดโรคจริง</p></div>
+</div>
+</div>
+<div class="foot"><p>ที่มา: ml/disease_model/training_report.json</p><p>9 / 13</p></div>
+<aside>ถ้าอาจารย์ถามว่าจะแก้คู่ไหม้/ตุงโกรยังไง: เพิ่มข้อมูลสองคลาสนี้ หรือให้แอปแสดง top-2 พร้อมความมั่นใจ แล้วถามอาการเพิ่มผ่าน Pasadee</aside>
+</section>

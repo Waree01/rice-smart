@@ -1,8 +1,8 @@
 // ============================================================
 // user_management_screen.dart
 // ------------------------------------------------------------
-// ไฟล์นี้ทำอะไร: หน้าจัดการผู้ใช้ของแอดมิน: ดูรายชื่อบัญชี เปลี่ยนบทบาท (ผู้ใช้/แอดมิน) ระงับหรือคืนสิทธิ์ และเพิ่มแอดมินใหม่
-// ทำงานผ่าน UserDirectoryService (admin_providers.dart) และรีเฟรช usersProvider หลังแก้ทุกครั้ง
+// ไฟล์นี้ทำอะไร: หน้าจัดการผู้ใช้ของแอดมิน: ดูรายชื่อบัญชี เปลี่ยนบทบาท (ผู้ใช้/แอดมิน) ระงับหรือคืนสิทธิ์ (ไม่มีการเพิ่มแอดมินใหม่ ต้องเลื่อนขั้นบัญชีที่มีอยู่)
+// ทำงานผ่าน UserDirectoryService (admin_providers.dart) รายชื่อเป็น stream จาก Firestore จึงอัปเดตเอง
 // ใช้ AdminBottomNav เป็นแถบนำทางด้านล่าง
 // ============================================================
 
@@ -16,43 +16,26 @@ import '../providers/admin_providers.dart';
 import '../widgets/admin_bottom_nav.dart';
 
 /// User management (mockup screen 10) — view accounts, toggle role and
-/// suspension, add a new admin.
-/// เป็น ConsumerWidget: watch รายชื่อผู้ใช้ และมี handler สำหรับเพิ่ม/แก้ไขผู้ใช้
+/// suspension. Admins are made by promoting an existing account.
+/// เป็น ConsumerWidget: watch รายชื่อผู้ใช้ และมี handler สำหรับแก้ไขผู้ใช้
 class UserManagementScreen extends ConsumerWidget {
   const UserManagementScreen({super.key});
 
-  /// เปิด dialog กรอกชื่อ แล้วเพิ่มบัญชีแอดมินใหม่ผ่าน service
-  Future<void> _addAdmin(BuildContext context, WidgetRef ref) async {
-    final ctrl = TextEditingController();
-    // dialog ส่งค่ากลับเป็นชื่อที่ trim แล้ว (ยกเลิก = null)
-    final name = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('เพิ่มแอดมิน'),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'ชื่อแอดมิน',
-            hintText: 'เช่น วิทยา (จนท.)',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('ยกเลิก'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
-            child: const Text('เพิ่ม'),
-          ),
-        ],
-      ),
-    );
-    // ยกเลิกหรือไม่กรอกชื่อ -> ไม่ทำอะไร; ไม่เช่นนั้นเพิ่มแล้วโหลดรายชื่อใหม่
-    if (name == null || name.isEmpty) return;
-    await ref.read(userDirectoryServiceProvider).addAdmin(name);
-    ref.invalidate(usersProvider);
+  /// รันการแก้ไขหนึ่งอย่าง ปิด sheet เมื่อสำเร็จ และแจ้งด้วย SnackBar เมื่อล้มเหลว
+  /// (เช่น ไม่มีสิทธิ์ หรือแอดมินลดสิทธิ์ตัวเอง)
+  Future<void> _apply(
+    BuildContext sheetCtx,
+    ScaffoldMessengerState messenger,
+    Future<void> Function() action,
+  ) async {
+    try {
+      await action();
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('ดำเนินการไม่สำเร็จ กรุณาลองใหม่')),
+      );
+    }
+    if (sheetCtx.mounted) Navigator.pop(sheetCtx);
   }
 
   /// เปิด bottom sheet ของผู้ใช้หนึ่งคน: สลับบทบาท และระงับ/คืนสิทธิ์ แต่ละปุ่มบันทึกแล้วปิด sheet
@@ -62,6 +45,7 @@ class UserManagementScreen extends ConsumerWidget {
     AppUser user,
   ) async {
     final svc = ref.read(userDirectoryServiceProvider);
+    final messenger = ScaffoldMessenger.of(context);
     await showModalBottomSheet<void>(
       context: context,
       builder: (ctx) => SafeArea(
@@ -73,7 +57,9 @@ class UserManagementScreen extends ConsumerWidget {
                 user.name,
                 style: const TextStyle(fontWeight: FontWeight.w500),
               ),
-              subtitle: Text('${user.roleLabelTh} · ${user.statusLabelTh}'),
+              subtitle: Text(
+                '${user.email ?? '—'}\n${user.roleLabelTh} · ${user.statusLabelTh}',
+              ),
             ),
             const Divider(height: 1),
             // ตัวเลือกบทบาท: ผู้ใช้ทั่วไป -> ตั้งเป็นแอดมินได้, แอดมิน -> ลดเป็นผู้ใช้ได้
@@ -81,43 +67,43 @@ class UserManagementScreen extends ConsumerWidget {
               ListTile(
                 leading: const Icon(Icons.shield_outlined),
                 title: const Text('ตั้งเป็นแอดมิน'),
-                onTap: () async {
-                  await svc.setRole(user.id, UserRole.admin);
-                  ref.invalidate(usersProvider);
-                  if (ctx.mounted) Navigator.pop(ctx);
-                },
+                onTap: () => _apply(
+                  ctx,
+                  messenger,
+                  () => svc.setRole(user.id, UserRole.admin),
+                ),
               )
             else
               ListTile(
                 leading: const Icon(Icons.person_outline),
                 title: const Text('ลดเป็นผู้ใช้ทั่วไป'),
-                onTap: () async {
-                  await svc.setRole(user.id, UserRole.user);
-                  ref.invalidate(usersProvider);
-                  if (ctx.mounted) Navigator.pop(ctx);
-                },
+                onTap: () => _apply(
+                  ctx,
+                  messenger,
+                  () => svc.setRole(user.id, UserRole.user),
+                ),
               ),
             // ตัวเลือกสถานะ: บัญชีปกติ -> ระงับได้, บัญชีที่ถูกระงับ -> คืนสิทธิ์ได้
             if (user.status == UserStatus.active)
               ListTile(
                 leading: const Icon(Icons.block, color: AppColors.error),
                 title: const Text('ระงับบัญชี'),
-                onTap: () async {
-                  await svc.setStatus(user.id, UserStatus.suspended);
-                  ref.invalidate(usersProvider);
-                  if (ctx.mounted) Navigator.pop(ctx);
-                },
+                onTap: () => _apply(
+                  ctx,
+                  messenger,
+                  () => svc.setStatus(user.id, UserStatus.suspended),
+                ),
               )
             else
               ListTile(
                 leading:
                     const Icon(Icons.check_circle, color: AppColors.success),
                 title: const Text('คืนสิทธิ์ใช้งาน'),
-                onTap: () async {
-                  await svc.setStatus(user.id, UserStatus.active);
-                  ref.invalidate(usersProvider);
-                  if (ctx.mounted) Navigator.pop(ctx);
-                },
+                onTap: () => _apply(
+                  ctx,
+                  messenger,
+                  () => svc.setStatus(user.id, UserStatus.active),
+                ),
               ),
           ],
         ),
@@ -140,14 +126,13 @@ class UserManagementScreen extends ConsumerWidget {
           onPressed: () => context.go('/admin'),
         ),
       ),
-      // เนื้อหา: กำลังโหลด / error / รายการผู้ใช้ + ปุ่มเพิ่มแอดมินด้านล่าง
+      // เนื้อหา: กำลังโหลด / error / รายการผู้ใช้
       body: users.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('โหลดผู้ใช้ไม่สำเร็จ: $e')),
-        data: (list) => Column(
-          children: [
-            Expanded(
-              child: ListView.separated(
+        data: (list) => list.isEmpty
+            ? const Center(child: Text('ยังไม่มีผู้ใช้'))
+            : ListView.separated(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 itemCount: list.length,
@@ -159,23 +144,6 @@ class UserManagementScreen extends ConsumerWidget {
                   onTap: () => _editUser(context, ref, list[i]),
                 ),
               ),
-            ),
-            SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: SizedBox(
-                  width: double.infinity,
-                  // ปุ่มเพิ่มแอดมิน
-                  child: OutlinedButton.icon(
-                    onPressed: () => _addAdmin(context, ref),
-                    icon: const Icon(Icons.person_add_alt),
-                    label: const Text('เพิ่มแอดมิน'),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
       ),
       bottomNavigationBar: const AdminBottomNav(current: 4),
     );
@@ -252,7 +220,7 @@ class _UserTile extends StatelessWidget {
         style: const TextStyle(fontWeight: FontWeight.w500),
       ),
       subtitle: Text(
-        subtitle,
+        user.email == null ? subtitle : '${user.email}\n$subtitle',
         style: const TextStyle(color: AppColors.textMuted),
       ),
       trailing: Container(

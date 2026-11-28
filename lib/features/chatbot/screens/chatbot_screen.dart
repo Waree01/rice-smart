@@ -3,14 +3,13 @@
 // ------------------------------------------------------------
 // ไฟล์นี้ทำอะไร: หน้าจอแชตบอต "พัสดี" (Pasadee) — UI หลักของผู้ช่วยชาวนา
 // แสดงบทสนทนาจาก chatbotControllerProvider (chatbot_providers.dart) ซึ่งส่งคำถามผ่าน LlmGateway + RAG
-// รองรับพิมพ์/พูดผ่านไมค์ (VoiceService), อ่านคำตอบออกเสียง, เลือก LLM provider
+// รองรับพิมพ์/พูดผ่านไมค์ (VoiceService), อ่านคำตอบออกเสียง
 // และรับ prompt เริ่มต้นจากหน้าตรวจโรค/ศัตรูพืช ผ่าน go_router extra (initialPrompt)
 // ============================================================
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/services/llm_gateway.dart';
 import '../../../core/services/voice_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../models/chat_message.dart';
@@ -19,9 +18,8 @@ import '../widgets/chat_bubble.dart';
 
 /// Pasadee Chatbot Screen.
 ///
-/// Lives on top of the multi-LLM [LlmGateway]: chooses a preferred
-/// provider, streams (well, polls) the response, and renders markdown
-/// replies. Supports a pre-seeded prompt via `GoRouterState.extra` so
+/// Lives on top of the Typhoon-backed LLM gateway: sends each turn,
+/// polls the response, and renders markdown replies. Supports a pre-seeded prompt via `GoRouterState.extra` so
 /// the disease/pest detection screens can hand a diagnosis over to
 /// Pasadee for follow-up. The mic button feeds Thai speech recognition
 /// directly into the input; toggling auto-speak makes Pasadee read
@@ -139,9 +137,8 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // อ่านสถานะที่ UI ต้องใช้: ข้อความ, LLM ที่เลือก, โหมดอ่านออกเสียง, RAG พร้อมหรือยัง
+    // อ่านสถานะที่ UI ต้องใช้: ข้อความ, โหมดอ่านออกเสียง, RAG พร้อมหรือยัง
     final messages = ref.watch(chatbotControllerProvider);
-    final preferred = ref.watch(preferredLlmProvider);
     final autoSpeak = ref.watch(autoSpeakProvider);
     final ragReady = ref.watch(ragReadyProvider);
 
@@ -160,40 +157,40 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
         centerTitle: false,
         elevation: 0,
         scrolledUnderElevation: 0,
-        // หัว AppBar: อวาตาร์ "พ" ชื่อพัสดี ไอคอน RAG และป้ายชื่อ LLM ที่เลือก
+        // หัว AppBar: อวาตาร์ "พ" ชื่อพัสดี และไอคอน RAG
         title: Row(
           children: [
             const CircleAvatar(
               backgroundColor: Colors.white24,
               radius: 16,
               child: Text(
-                'พ',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 14,
-                ),
+                '🌾',
+                style: TextStyle(fontSize: 16),
               ),
             ),
             const SizedBox(width: 8),
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'พัสดี',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-                ),
-                Text(
-                  'ผู้ช่วยชาวนาอัจฉริยะ',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: Colors.white70,
-                    fontWeight: FontWeight.w400,
+            // Expanded + ellipsis กันข้อความล้นเมื่อหน้าจอแคบ
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'น้องข้าวหอม',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                   ),
-                ),
-              ],
+                  Text(
+                    'ชาวนาเสมือน ถามได้เลย',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Colors.white70,
+                      fontWeight: FontWeight.w400,
+                    ),
+                  ),
+                ],
+              ),
             ),
-            const Spacer(),
             // ไอคอนหนังสือ = ฐานความรู้ RAG พร้อมใช้งาน
             if (ragReady)
               const Padding(
@@ -207,12 +204,9 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
                   ),
                 ),
               ),
-            Flexible(
-              child: _ProviderPill(selected: preferred),
-            ),
           ],
         ),
-        // ปุ่มบน AppBar: ไมค์ / เปิด-ปิดอ่านออกเสียง / ล้างประวัติ / เปลี่ยน LLM
+        // ปุ่มบน AppBar: ไมค์ / เปิด-ปิดอ่านออกเสียง / ล้างประวัติ
         actions: [
           // Microphone toggle — kept as a visible action per spec
           IconButton(
@@ -221,7 +215,7 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
             onPressed: _toggleMic,
           ),
           IconButton(
-            tooltip: autoSpeak ? 'ปิดเสียงพัสดี' : 'ให้พัสดีพูด',
+            tooltip: autoSpeak ? 'ปิดเสียงน้องข้าวหอม' : 'ให้น้องข้าวหอมพูด',
             icon: Icon(autoSpeak ? Icons.volume_up : Icons.volume_off),
             onPressed: () {
               final next = !autoSpeak;
@@ -234,11 +228,6 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
             icon: const Icon(Icons.delete_sweep_outlined),
             onPressed: () =>
                 ref.read(chatbotControllerProvider.notifier).clear(),
-          ),
-          IconButton(
-            tooltip: 'เปลี่ยนผู้ช่วย',
-            icon: const Icon(Icons.tune),
-            onPressed: () => _showProviderSheet(context),
           ),
         ],
       ),
@@ -265,91 +254,6 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  /// เปิด bottom sheet ให้เลือก LLM provider ที่พัสดีจะใช้ (เพื่อเปรียบเทียบคุณภาพคำตอบ)
-  /// แล้วเก็บค่าที่เลือกลง preferredLlmProvider
-  Future<void> _showProviderSheet(BuildContext context) async {
-    final selected = ref.read(preferredLlmProvider);
-    final providers = LlmGateway.providers;
-    final picked = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(24, 8, 24, 4),
-              child: Row(
-                children: [
-                  Icon(Icons.psychology_outlined),
-                  SizedBox(width: 8),
-                  Text(
-                    'เลือกผู้ช่วยของพัสดี',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-                  ),
-                ],
-              ),
-            ),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 24),
-              child: Text(
-                'พัสดีใช้ LLM แต่ละตัวต่างกัน เพื่อเปรียบเทียบคุณภาพคำตอบ',
-                style: TextStyle(color: AppColors.textMuted),
-              ),
-            ),
-            const Divider(),
-            ...providers.map(
-              (p) => RadioListTile<String>(
-                value: p.id,
-                // ignore: deprecated_member_use
-                groupValue: selected,
-                title: Text(p.displayName),
-                subtitle: Text(p.model),
-                // ignore: deprecated_member_use
-                onChanged: (v) => Navigator.of(ctx).pop(v),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (picked != null) {
-      ref.read(preferredLlmProvider.notifier).state = picked;
-    }
-  }
-}
-
-/// ป้ายเล็กบน AppBar แสดงชื่อ LLM provider ที่เลือกอยู่ (ถ้าไม่พบ id ใช้ตัวแรกของรายการ)
-class _ProviderPill extends StatelessWidget {
-  final String selected;
-  const _ProviderPill({required this.selected});
-
-  @override
-  Widget build(BuildContext context) {
-    final display = LlmGateway.providers
-        .firstWhere(
-          (p) => p.id == selected,
-          orElse: () => LlmGateway.providers.first,
-        )
-        .displayName;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.18),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text(
-        display,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 12,
-          fontWeight: FontWeight.w500,
-        ),
-        overflow: TextOverflow.ellipsis,
       ),
     );
   }
@@ -456,7 +360,7 @@ class _SuggestedPrompts extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'คำถามยอดนิยม',
+            'ลองถามน้องข้าวหอม',
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
                   color: AppColors.textSecondary,
                 ),

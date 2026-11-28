@@ -3,7 +3,7 @@
 // ------------------------------------------------------------
 // ไฟล์นี้ทำอะไร: หน้าจอสร้างโพสต์ใหม่ในชุมชนชาวนา (ข้อความ + รูปภาพแบบไม่บังคับ)
 // เลือกรูปจากแกลเลอรีหรือกล้องด้วย image_picker แล้วบันทึกผ่าน CommunityFeedService
-// จากนั้น invalidate feedPostsProvider เพื่อให้หน้า community_screen.dart โหลดฟีดใหม่
+// ฟีดใน community_screen.dart เป็น stream จาก Firestore จึงแสดงโพสต์ใหม่เองโดยไม่ต้อง invalidate
 // ============================================================
 
 import 'dart:io';
@@ -11,6 +11,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:rice_smart/core/utils/image_picker_compat.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../profile/providers/profile_providers.dart';
@@ -43,20 +44,20 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
   }
 
   /// เลือกรูปจากแหล่งที่ระบุ (แกลเลอรี/กล้อง) โดยย่อรูปกว้างไม่เกิน 1280px และบีบอัดคุณภาพ 85%
-  /// เพื่อประหยัดพื้นที่เก็บข้อมูลบนเครื่อง
+  /// (ก่อนอัปโหลดจะถูกย่อ/บีบอัดเป็น JPEG อีกครั้ง)
   Future<void> _pickImage(ImageSource source) async {
     try {
-      final file = await ImagePicker().pickImage(
+      final file = await pickImageCompat(
         source: source,
         maxWidth: 1280,
         imageQuality: 85,
       );
       if (file == null) return;
       setState(() => _imagePath = file.path);
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('เลือกรูปไม่สำเร็จ: $e')),
+        const SnackBar(content: Text('เลือกรูปไม่สำเร็จ ลองใหม่อีกครั้ง')),
       );
     }
   }
@@ -68,15 +69,22 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     if (text.isEmpty && _imagePath == null) return;
     setState(() => _posting = true);
     final profile = ref.read(profileControllerProvider);
-    await ref.read(communityFeedServiceProvider).submit(
-          authorId: profile?.id ?? 'local',
-          authorName: profile?.name ?? 'ชาวนา',
-          provinceTh: profile?.provinceTh,
-          text: text,
-          imagePath: _imagePath,
-        );
-    // สั่งให้ฟีดโหลดใหม่ เพื่อให้โพสต์ใหม่แสดงในหน้าชุมชนทันที
-    ref.invalidate(feedPostsProvider);
+    try {
+      // authorId ใส่โดย service จาก uid ของบัญชีที่ล็อกอิน
+      await ref.read(communityFeedServiceProvider).submit(
+            authorName: profile?.name ?? 'ชาวนา',
+            provinceTh: profile?.provinceTh,
+            text: text,
+            localImagePath: _imagePath,
+          );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _posting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('โพสต์ไม่สำเร็จ กรุณาลองใหม่')),
+      );
+      return;
+    }
     if (!mounted) return;
     Navigator.of(context).pop();
   }
@@ -124,6 +132,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
           // ช่องพิมพ์ข้อความโพสต์ — setState ทุกครั้งที่พิมพ์เพื่ออัปเดตสถานะปุ่มโพสต์
           TextField(
             controller: _controller,
+            maxLength: 1000,
             maxLines: 6,
             minLines: 4,
             autofocus: true,

@@ -114,8 +114,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     ),
                     _FeatureTile(
                       icon: Icons.chat_bubble_outline,
-                      title: 'ถามพัสดี',
-                      subtitle: 'ผู้ช่วย AI',
+                      title: 'ถามน้องข้าวหอม',
+                      subtitle: 'ชาวนาเสมือน ถามได้เลย',
                       fill: AppColors.tealFill,
                       ink: AppColors.tealInk,
                       onTap: () => context.push('/chatbot'),

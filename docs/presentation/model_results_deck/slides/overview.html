@@ -1,0 +1,18 @@
+<section id="overview" data-transition="fade">
+<h2>ภาพรวม: โมเดล 2 ตัวที่ใช้งานในแอปตอนนี้</h2>
+<table>
+<tr class="head"><th style="width:26%">รายการ</th><th style="width:37%">โมเดลโรคใบข้าว</th><th style="width:37%">โมเดลแมลงศัตรูข้าว</th></tr>
+<tr><td>สถาปัตยกรรม</td><td>MobileNetV2 (transfer learning จาก ImageNet)</td><td>MobileNetV2 (transfer learning จาก ImageNet)</td></tr>
+<tr class="band"><td>ชุดข้อมูล</td><td>Paddy Doctor 10,407 รูป + Rice-Leaf-Disease 7,420 รูป</td><td>Zenodo Rice Pest Dataset 3,156 รูป</td></tr>
+<tr><td>จำนวนคลาส</td><td>5 (4 โรค + ใบปกติ)</td><td>5 ชนิดแมลง</td></tr>
+<tr class="band"><td>รูปชุดทดสอบ (10%)</td><td>1,198 รูป</td><td>231 รูป</td></tr>
+<tr><td>Test accuracy (Keras)</td><td class="hi">87.8%</td><td class="hi">87.9%</td></tr>
+<tr class="band"><td>Test accuracy (TFLite INT8 บนมือถือ)</td><td class="hi">87.4%</td><td class="hi">87.0%</td></tr>
+<tr><td>Macro F1</td><td>0.877</td><td>0.868</td></tr>
+<tr class="band"><td>ขนาดไฟล์โมเดล</td><td>2.59 MB</td><td>2.59 MB</td></tr>
+<tr><td>เกณฑ์ที่ตั้งไว้</td><td>accuracy ≥ 80% · ขนาด &lt; 15 MB · INT8 drop ≤ 2 จุด</td><td>accuracy ≥ 70% · ขนาด &lt; 15 MB · INT8 drop ≤ 2 จุด</td></tr>
+<tr class="total"><td>ผลการตรวจเกณฑ์</td><td class="ok">ผ่านทุกข้อ</td><td class="ok">ผ่านทุกข้อ</td></tr>
+</table>
+<div class="foot"><p>RiceSmart · ผลการประเมินโมเดล</p><p>2 / 13</p></div>
+<aside>ชี้ว่าทั้งสองโมเดลใช้สคริปต์เทรนตัวเดียวกัน ต่างแค่ชุดข้อมูลกับเกณฑ์ขั้นต่ำ แมลงตั้งเกณฑ์ต่ำกว่าเพราะชนิดหน้าตาคล้ายกันและข้อมูลน้อยกว่า 5 เท่า</aside>
+</section>

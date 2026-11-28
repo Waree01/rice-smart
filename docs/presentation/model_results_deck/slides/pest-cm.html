@@ -1,0 +1,23 @@
+<section id="pest-cm" data-transition="fade">
+<h2>โมเดลแมลงศัตรูข้าว: Confusion matrix</h2>
+<div class="cols">
+<div class="col">
+<table>
+<tr class="head"><th style="width:22%">จริง \ ทาย</th><th style="width:15.6%" class="num">เพลี้ยกระโดด</th><th style="width:15.6%" class="num">หนอนกอ</th><th style="width:15.6%" class="num">หนอนห่อใบ</th><th style="width:15.6%" class="num">เพลี้ยจักจั่น</th><th style="width:15.6%" class="num">แมลงบั่ว</th></tr>
+<tr><td>เพลี้ยกระโดด</td><td class="num hi">26</td><td class="num">2</td><td class="num">3</td><td class="num warn">4</td><td class="num">1</td></tr>
+<tr class="band"><td>หนอนกอ</td><td class="num">3</td><td class="num hi">69</td><td class="num">2</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td>หนอนห่อใบ</td><td class="num">3</td><td class="num warn">4</td><td class="num hi">66</td><td class="num">0</td><td class="num">0</td></tr>
+<tr class="band"><td>เพลี้ยจักจั่น</td><td class="num">1</td><td class="num">2</td><td class="num">2</td><td class="num hi">20</td><td class="num">0</td></tr>
+<tr><td>แมลงบั่ว</td><td class="num">0</td><td class="num">1</td><td class="num">0</td><td class="num">0</td><td class="num hi">22</td></tr>
+</table>
+<p class="muted">แถว = คลาสจริง · คอลัมน์ = คลาสที่โมเดลทาย · ตัวเลขทแยงคือทายถูก</p>
+</div>
+<div class="col">
+<div class="note"><h3>เพลี้ยกระโดด → เพลี้ยจักจั่น (4 จาก 36 รูป)</h3><p>ทั้งคู่เป็นแมลงปากดูดตัวเล็ก รูปร่างคล้ายกัน ต่างที่สีและลวดลายปีก ซึ่งรูปความละเอียดต่ำแยกยาก</p></div>
+<div class="note"><h3>หนอนสองชนิดปนกันเล็กน้อย</h3><p>หนอนห่อใบถูกทายเป็นหนอนกอ 4 รูป ทั้งคู่เป็นตัวหนอนสีครีม ต่างกันที่ลายและขนาดหัว</p></div>
+<div class="note"><h3>แมลงบั่วแยกได้เกือบสมบูรณ์</h3><p>ผิดเพียง 1 จาก 23 รูป เพราะรูปร่างคล้ายยุงต่างจากคลาสอื่นชัดเจน</p></div>
+</div>
+</div>
+<div class="foot"><p>ที่มา: ml/pest_model/training_report.json</p><p>11 / 13</p></div>
+<aside>ชุดข้อมูลแมลงเดิมมีหนอนกอ 2 สายพันธุ์ (Asiatic และ Yellow rice borer) ถูกยุบรวมเป็นคลาสเดียวตั้งแต่ต้น เพื่อไม่ให้สับสนกันเองโดยไม่จำเป็น</aside>
+</section>

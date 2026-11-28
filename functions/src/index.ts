@@ -1,10 +1,15 @@
 import * as admin from "firebase-admin";
 import { setGlobalOptions, logger } from "firebase-functions/v2";
-import { onDocumentCreated, onDocumentWritten } from "firebase-functions/v2/firestore";
+import {
+  onDocumentCreated,
+  onDocumentUpdated,
+  onDocumentWritten,
+} from "firebase-functions/v2/firestore";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { computeCluster, ReportDoc, WINDOW_DAYS } from "./clustering";
 import { cellWithNeighbors } from "./geo";
+import { trainingFromReview } from "./training-from-review";
 
 setGlobalOptions({ region: "asia-southeast1" });
 admin.initializeApp();
@@ -112,6 +117,43 @@ export const onAlertCreated = onDocumentCreated("alerts/{id}", async (event) => 
     if (snap.exists) await ref.update({ alertId });
   }
 });
+
+const GRPC_ALREADY_EXISTS = 6;
+
+export const onReviewSampleLabeled = onDocumentUpdated(
+  "review_samples/{id}",
+  async (event) => {
+    const after = event.data?.after.data();
+    const training = trainingFromReview(event.data?.before.data(), after);
+    if (!training || !after) return;
+    const id = event.params.id;
+    const now = admin.firestore.FieldValue.serverTimestamp();
+    // One atomic batch; create() fails on a duplicate event (idempotent).
+    const batch = db.batch();
+    batch.create(db.collection("training_samples").doc(id), {
+      ...training,
+      createdAt: now,
+      updatedAt: now,
+    });
+    if (typeof after.reviewedBy === "string" && after.reviewedBy) {
+      batch.set(
+        db.collection("users").doc(after.reviewedBy),
+        { labelCount: admin.firestore.FieldValue.increment(1) },
+        { merge: true },
+      );
+    }
+    try {
+      await batch.commit();
+    } catch (e) {
+      if ((e as { code?: number }).code === GRPC_ALREADY_EXISTS) {
+        logger.info(`training_samples/${id} already exists, skipping`);
+        return;
+      }
+      throw e;
+    }
+    logger.info(`review_samples/${id} labeled -> training_samples/${id}`);
+  },
+);
 
 export const expireStale = onSchedule(
   { schedule: "every 24 hours", timeZone: "Asia/Bangkok" },

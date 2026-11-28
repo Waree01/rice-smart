@@ -1,0 +1,16 @@
+<section id="pipeline" data-transition="fade">
+<h2>วิธีการเทรนและวัดผล: 8 ขั้นตอนในสคริปต์ train.py</h2>
+<p class="lead">สคริปต์เดียวใช้ร่วมกันทั้ง 2 โมเดล ขั้นตอนสีทองคือส่วนที่ "วัดผล" และมีด่านตรวจที่หยุดการทำงานทันทีถ้าไม่ผ่าน</p>
+<div class="grid4">
+<div class="phase"><p class="n">Phase 1</p><h3>โหลดและตรวจข้อมูล</h3><p>แมปชื่อคลาสจากชุดข้อมูล หยุดทันทีถ้าคลาสใดไม่มีรูป</p></div>
+<div class="phase"><p class="n">Phase 2</p><h3>แบ่งข้อมูล</h3><p>ย่อ 224×224 แบ่ง train 80 / val 10 / test 10 (seed 42)</p></div>
+<div class="phase"><p class="n">Phase 3</p><h3>สร้างโมเดล</h3><p>MobileNetV2 + augmentation หนัก + Dropout 0.3 + softmax 5 คลาส</p></div>
+<div class="phase"><p class="n">Phase 4</p><h3>เทรน 2 ขั้น</h3><p>ขั้น 1 เทรนเฉพาะ head (lr 1e-3) ขั้น 2 fine-tune 30 ชั้นสุดท้าย (lr 1e-5)</p></div>
+<div class="phase eval"><p class="n">Phase 5</p><h3>ประเมินบนชุดทดสอบ</h3><p>accuracy, precision / recall / F1 รายคลาส, confusion matrix</p></div>
+<div class="phase eval"><p class="n">Phase 6</p><h3>แปลงเป็น TFLite INT8</h3><p>calibrate ด้วยรูปตัวแทน 200 รูป ขนาดต้องไม่เกิน 15 MB</p></div>
+<div class="phase eval"><p class="n">Phase 7</p><h3>ตรวจโมเดลบนมือถือ</h3><p>รันชุดทดสอบผ่าน TFLite Interpreter เทียบกับ Keras ลดได้ไม่เกิน 2 จุด</p></div>
+<div class="phase"><p class="n">Phase 8</p><h3>เขียนไฟล์ labels</h3><p>ลำดับคลาสให้แอปอ่านตอน runtime พร้อม training_report.json</p></div>
+</div>
+<div class="foot"><p>RiceSmart · ผลการประเมินโมเดล</p><p>3 / 13</p></div>
+<aside>เน้นว่าการวัดผลไม่ได้วัดแค่โมเดล Keras แต่วัดซ้ำบนไฟล์ TFLite ที่ลงมือถือจริง เพราะการบีบอัด INT8 อาจทำให้ความแม่นลด</aside>
+</section>

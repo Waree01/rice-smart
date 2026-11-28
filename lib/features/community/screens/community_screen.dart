@@ -2,21 +2,25 @@
 // community_screen.dart
 // ------------------------------------------------------------
 // ไฟล์นี้ทำอะไร: หน้าฟีด "ชุมชนชาวนา" แบบโซเชียล: ดูโพสต์ ไลก์ คอมเมนต์ แก้ไข/ลบโพสต์ของตัวเอง
-// ข้อมูลมาจาก feedPostsProvider (community_providers.dart) ซึ่งเก็บใน SQLite บนเครื่อง
+// ข้อมูลมาจาก feedPostsProvider (community_providers.dart) ซึ่งเป็น stream จาก Firestore
 // ปุ่มโพสต์จะนำทางด้วย go_router ไปหน้า create_post_screen.dart
 // โพสต์ "ทางการ" คือประกาศจากผู้ดูแลระบบ (เช่น เตือนการระบาดที่ตรวจสอบแล้ว)
 // ============================================================
 
 import 'dart:io';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:rice_smart/core/utils/image_picker_compat.dart';
 import 'package:intl/intl.dart';
+import 'package:logger/logger.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../models/community_post.dart';
+import '../../../shared/widgets/storage_image.dart';
 import '../../profile/providers/profile_providers.dart';
 import '../providers/community_providers.dart';
 
@@ -88,8 +92,10 @@ class _PostCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // เจ้าของโพสต์ = ผู้ใช้ที่ล็อกอินอยู่ และไม่ใช่โพสต์ทางการ (มีสิทธิ์แก้ไข/ลบเฉพาะของตัวเอง)
     final official = post.isOfficial;
-    final myId = ref.watch(profileControllerProvider)?.id;
-    final isOwner = !official && myId != null && myId == post.authorId;
+    // เทียบกับ uid ของบัญชีที่ล็อกอิน (ไม่ใช่ id โปรไฟล์ในเครื่อง)
+    final myUid = ref.watch(currentUidProvider);
+    final liked = post.isLikedBy(myUid);
+    final isOwner = !official && myUid != null && myUid == post.authorId;
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
@@ -181,12 +187,12 @@ class _PostCard extends ConsumerWidget {
               const SizedBox(height: 10),
               ClipRRect(
                 borderRadius: BorderRadius.circular(10),
-                child: Image.file(
-                  File(post.imagePath!),
+                child: StorageImage(
+                  path: post.imagePath,
+                  version: post.updatedAt ?? post.createdAt,
                   width: double.infinity,
                   height: 200,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => Container(
+                  placeholder: Container(
                     height: 200,
                     color: AppColors.surfaceMuted,
                     alignment: Alignment.center,
@@ -204,16 +210,23 @@ class _PostCard extends ConsumerWidget {
             Row(
               children: [
                 _ActionButton(
-                  icon: post.likedByMe ? Icons.favorite : Icons.favorite_border,
-                  color: post.likedByMe
-                      ? AppColors.error
-                      : AppColors.textSecondary,
+                  icon: liked ? Icons.favorite : Icons.favorite_border,
+                  color: liked ? AppColors.error : AppColors.textSecondary,
                   label: '${post.likeCount}',
                   onTap: () async {
-                    await ref
-                        .read(communityFeedServiceProvider)
-                        .toggleLike(post.id);
-                    ref.invalidate(feedPostsProvider);
+                    try {
+                      await ref
+                          .read(communityFeedServiceProvider)
+                          .setLike(post.id, liked: !liked);
+                    } on FirebaseException catch (e) {
+                      // permission-denied = the like state already matched
+                      if (e.code == 'permission-denied') return;
+                      if (!context.mounted) return;
+                      _showFailure(context);
+                    } catch (_) {
+                      if (!context.mounted) return;
+                      _showFailure(context);
+                    }
                   },
                 ),
                 const SizedBox(width: 20),
@@ -246,7 +259,7 @@ class _PostCard extends ConsumerWidget {
 }
 
 /// Owner-only actions on a post: Edit (Update) and Delete against the
-/// SQLite-backed community feed.
+/// Firestore-backed community feed.
 /// เมนู 3 จุดสำหรับเจ้าของโพสต์เท่านั้น: แก้ไข (Update) และลบ (Delete)
 class _PostMenu extends ConsumerWidget {
   final CommunityPost post;
@@ -293,7 +306,7 @@ class _PostMenu extends ConsumerWidget {
     );
   }
 
-  /// ถามยืนยันก่อนลบโพสต์ ถ้ายืนยันจึงลบออกจากฐานข้อมูลแล้วโหลดฟีดใหม่
+  /// ถามยืนยันก่อนลบโพสต์ ถ้ายืนยันจึงลบออกจาก Firestore (ฟีดอัปเดตเองผ่าน stream)
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -314,8 +327,12 @@ class _PostMenu extends ConsumerWidget {
       ),
     );
     if (ok != true) return;
-    await ref.read(communityFeedServiceProvider).delete(post.id);
-    ref.invalidate(feedPostsProvider);
+    try {
+      await ref.read(communityFeedServiceProvider).delete(post.id);
+    } catch (_) {
+      if (!context.mounted) return;
+      _showFailure(context);
+    }
   }
 }
 
@@ -332,8 +349,11 @@ class _EditPostDialogState extends ConsumerState<_EditPostDialog> {
   /// เริ่มต้นช่องพิมพ์ด้วยข้อความเดิมของโพสต์
   late final _controller = TextEditingController(text: widget.post.text);
 
-  /// พาธรูปปัจจุบัน (ตั้งเป็น null เพื่อลบรูปออก)
-  late String? _imagePath = widget.post.imagePath;
+  /// พาธรูปเดิมใน Storage (ตั้งเป็น null เพื่อลบรูปออก)
+  late String? _remoteImage = widget.post.imagePath;
+
+  /// พาธไฟล์รูปใหม่ที่เพิ่งเลือกในเครื่อง (ยังไม่อัปโหลด)
+  String? _localImage;
 
   /// true ขณะกำลังบันทึกการแก้ไข
   bool _saving = false;
@@ -347,33 +367,51 @@ class _EditPostDialogState extends ConsumerState<_EditPostDialog> {
   /// เลือกรูปใหม่เพื่อแทนรูปเดิม (ย่อรูปกว้างไม่เกิน 1280px, คุณภาพ 85%)
   Future<void> _pickImage(ImageSource source) async {
     try {
-      final file = await ImagePicker().pickImage(
+      final file = await pickImageCompat(
         source: source,
         maxWidth: 1280,
         imageQuality: 85,
       );
       if (file == null) return;
-      setState(() => _imagePath = file.path);
+      setState(() => _localImage = file.path);
     } catch (e) {
+      Logger().w('Pick image failed', error: e);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('เลือกรูปไม่สำเร็จ: $e')),
+        const SnackBar(content: Text('เลือกรูปไม่สำเร็จ ลองใหม่อีกครั้ง')),
       );
     }
   }
 
-  /// บันทึกการแก้ไขผ่าน updatePost — ถ้าไม่มีรูปเหลือ (_imagePath == null) จะสั่งลบรูปเดิมด้วย removeImage
+  /// true เมื่อโพสต์ยังมีรูป (ทั้งรูปเดิมหรือรูปใหม่)
+  bool get _hasImage => _localImage != null || _remoteImage != null;
+
+  /// บันทึกการแก้ไขผ่าน updatePost — ถ้าไม่มีรูปเหลือ จะสั่งลบรูปเดิมด้วย removeImage
   Future<void> _save() async {
     final text = _controller.text.trim();
-    if (text.isEmpty && _imagePath == null) return;
+    if (text.isEmpty && !_hasImage) return;
     setState(() => _saving = true);
-    await ref.read(communityFeedServiceProvider).updatePost(
-          widget.post.id,
-          text: text,
-          imagePath: _imagePath,
-          removeImage: _imagePath == null,
-        );
-    ref.invalidate(feedPostsProvider);
+    try {
+      await ref.read(communityFeedServiceProvider).updatePost(
+            widget.post.id,
+            text: text,
+            localImagePath: _localImage,
+            removeImage: !_hasImage,
+          );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      _showFailure(context);
+      return;
+    }
+    if (_localImage != null) {
+      // overwritten at the same path: drop the cached URL
+      ref.invalidate(
+        storageUrlProvider(
+          'post_images/${widget.post.authorId}/${widget.post.id}.jpg',
+        ),
+      );
+    }
     if (!mounted) return;
     Navigator.of(context).pop();
   }
@@ -381,7 +419,7 @@ class _EditPostDialogState extends ConsumerState<_EditPostDialog> {
   @override
   Widget build(BuildContext context) {
     // บันทึกได้เมื่อมีข้อความหรือรูปอย่างน้อยหนึ่งอย่าง
-    final canSave = _controller.text.trim().isNotEmpty || _imagePath != null;
+    final canSave = _controller.text.trim().isNotEmpty || _hasImage;
     return AlertDialog(
       title: const Text('แก้ไขโพสต์'),
       content: SingleChildScrollView(
@@ -391,6 +429,7 @@ class _EditPostDialogState extends ConsumerState<_EditPostDialog> {
           children: [
             TextField(
               controller: _controller,
+              maxLength: 1000,
               maxLines: 5,
               minLines: 3,
               onChanged: (_) => setState(() {}),
@@ -400,26 +439,34 @@ class _EditPostDialogState extends ConsumerState<_EditPostDialog> {
               ),
             ),
             const SizedBox(height: 12),
-            if (_imagePath != null)
+            if (_hasImage)
               Stack(
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(10),
-                    child: Image.file(
-                      File(_imagePath!),
-                      width: double.infinity,
-                      height: 160,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Container(
-                        height: 160,
-                        color: AppColors.surfaceMuted,
-                        alignment: Alignment.center,
-                        child: const Icon(
-                          Icons.broken_image,
-                          color: AppColors.textMuted,
-                        ),
-                      ),
-                    ),
+                    child: _localImage != null
+                        ? Image.file(
+                            File(_localImage!),
+                            width: double.infinity,
+                            height: 160,
+                            fit: BoxFit.cover,
+                          )
+                        : StorageImage(
+                            path: _remoteImage,
+                            version:
+                                widget.post.updatedAt ?? widget.post.createdAt,
+                            width: double.infinity,
+                            height: 160,
+                            placeholder: Container(
+                              height: 160,
+                              color: AppColors.surfaceMuted,
+                              alignment: Alignment.center,
+                              child: const Icon(
+                                Icons.broken_image,
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                          ),
                   ),
                   Positioned(
                     top: 6,
@@ -431,7 +478,10 @@ class _EditPostDialogState extends ConsumerState<_EditPostDialog> {
                         padding: EdgeInsets.zero,
                         iconSize: 18,
                         icon: const Icon(Icons.close, color: Colors.white),
-                        onPressed: () => setState(() => _imagePath = null),
+                        onPressed: () => setState(() {
+                          _localImage = null;
+                          _remoteImage = null;
+                        }),
                       ),
                     ),
                   ),
@@ -532,18 +582,24 @@ class _CommentSheetState extends ConsumerState<_CommentSheet> {
     super.dispose();
   }
 
-  /// ส่งคอมเมนต์ใหม่ (กันส่งซ้ำด้วย _sending) แล้วโหลดฟีดใหม่เพื่ออัปเดตจำนวนคอมเมนต์
+  /// ส่งคอมเมนต์ใหม่ (กันส่งซ้ำด้วย _sending) ฟีดอัปเดตเองผ่าน stream
   Future<void> _send() async {
     final text = _controller.text.trim();
     if (text.isEmpty || _sending) return;
     setState(() => _sending = true);
     final profile = ref.read(profileControllerProvider);
-    await ref.read(communityFeedServiceProvider).addComment(
-          widget.post.id,
-          authorName: profile?.name ?? 'ชาวนา',
-          text: text,
-        );
-    ref.invalidate(feedPostsProvider);
+    try {
+      await ref.read(communityFeedServiceProvider).addComment(
+            widget.post.id,
+            authorName: profile?.name ?? 'ชาวนา',
+            text: text,
+          );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _sending = false);
+      _showFailure(context);
+      return;
+    }
     if (!mounted) return;
     _controller.clear();
     setState(() => _sending = false);
@@ -643,6 +699,7 @@ class _CommentSheetState extends ConsumerState<_CommentSheet> {
                     Expanded(
                       child: TextField(
                         controller: _controller,
+                        maxLength: 500,
                         textInputAction: TextInputAction.send,
                         onSubmitted: (_) => _send(),
                         decoration: InputDecoration(
@@ -698,6 +755,13 @@ class _Empty extends StatelessWidget {
       ],
     );
   }
+}
+
+/// แจ้งเตือนเมื่อทำรายการไม่สำเร็จ (ไม่มีสิทธิ์/ไม่มีอินเทอร์เน็ต/ถูกระงับ)
+void _showFailure(BuildContext context) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(content: Text('ทำรายการไม่สำเร็จ กรุณาลองใหม่')),
+  );
 }
 
 /// แปลงเวลาเป็นข้อความสัมพันธ์ เช่น "เมื่อสักครู่", "5 นาทีที่แล้ว"

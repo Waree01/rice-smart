@@ -16,18 +16,14 @@ import '../providers/admin_providers.dart';
 import '../widgets/admin_bottom_nav.dart';
 
 /// Admin dashboard (mockup screen 7) — quality-control + data-labeling
-/// home. Shows headline stats and a management menu. Demo data is seeded
-/// once on first open via [adminSeedProvider].
+/// home. Shows headline stats and a management menu, all live from Firestore.
 /// เป็น ConsumerWidget เพราะต้อง watch หลาย provider แต่ไม่มี state ภายในตัวเอง
 class AdminDashboardScreen extends ConsumerWidget {
   const AdminDashboardScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Kick the one-shot demo seeding; the FutureProviders below refresh
-    // automatically once it completes because they're invalidated there.
     // ส่วนข้อมูล: watch provider ที่หน้านี้ใช้ (ค่าเปลี่ยน -> build ใหม่อัตโนมัติ)
-    final seed = ref.watch(adminSeedProvider);
     final stats = ref.watch(reviewStatsProvider);
     final users = ref.watch(usersProvider);
     final clusters = ref.watch(outbreakClustersProvider);
@@ -56,107 +52,102 @@ class AdminDashboardScreen extends ConsumerWidget {
           ),
         ],
       ),
-      // ระหว่างใส่ข้อมูลตัวอย่างครั้งแรก แสดงวงโหลดก่อน
-      body: seed.isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                // การ์ดตัวเลขสรุป 2x2 (shrinkWrap + ไม่เลื่อนเอง เพราะอยู่ใน ListView)
-                GridView.count(
-                  crossAxisCount: 2,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
-                  childAspectRatio: 1.7,
-                  children: [
-                    _MetricCard(
-                      label: 'รอตรวจสอบ',
-                      value: '$pending',
-                      color: AppColors.adminAmber,
-                    ),
-                    _MetricCard(
-                      label: 'ติดป้ายวันนี้',
-                      value: '$labeledToday',
-                      color: AppColors.primary,
-                    ),
-                    _MetricCard(
-                      label: 'ผู้ใช้ทั้งหมด',
-                      value: '$userCount',
-                      color: AppColors.textPrimary,
-                    ),
-                    _MetricCard(
-                      label: 'ความแม่นโมเดล',
-                      value: accuracy == null
-                          ? '—'
-                          : '${(accuracy * 100).round()}%',
-                      color: AppColors.adminTeal,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                // หัวข้อเมนูจัดการ
-                const Text(
-                  'เมนูจัดการ',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w500,
-                    fontSize: 15,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                _MenuRow(
-                  // เมนู: คิวรอตรวจสอบ -> /admin/review (badge = จำนวนที่รออยู่)
-                  icon: Icons.inbox_outlined,
-                  iconColor: AppColors.adminAmber,
-                  title: 'คิวรอตรวจสอบ',
-                  subtitle: 'ภาพที่ AI ไม่มั่นใจ',
-                  badge: pending > 0 ? '$pending' : null,
-                  badgeFill: AppColors.amberFill,
-                  badgeInk: AppColors.amberInk,
-                  onTap: () => context.go('/admin/review'),
-                ),
-                _MenuRow(
-                  // เมนู: ติดป้ายข้อมูล (active learning) -> /admin/labeling
-                  icon: Icons.label_outline,
-                  iconColor: AppColors.primary,
-                  title: 'ติดป้ายข้อมูล',
-                  subtitle: 'Active learning loop',
-                  onTap: () => context.go('/admin/labeling'),
-                ),
-                _MenuRow(
-                  // เมนู: ชุดข้อมูลเทรน -> /admin/dataset (badge = จำนวนตัวอย่าง)
-                  icon: Icons.dataset_outlined,
-                  iconColor: AppColors.adminTeal,
-                  title: 'ชุดข้อมูลเทรน',
-                  subtitle: 'เพิ่ม / แก้ไข / ลบ ข้อมูลฝึกโมเดล',
-                  badge: datasetCount > 0 ? '$datasetCount' : null,
-                  badgeFill: AppColors.tealFill,
-                  badgeInk: AppColors.tealInk,
-                  onTap: () => context.go('/admin/dataset'),
-                ),
-                _MenuRow(
-                  // เมนู: แผนที่เฝ้าระวัง -> /admin/map (badge = จำนวนจุดระบาด)
-                  icon: Icons.map_outlined,
-                  iconColor: AppColors.error,
-                  title: 'แผนที่เฝ้าระวัง',
-                  subtitle: 'จุดที่ AI เจอ + วงรัศมี',
-                  badge: outbreakCount > 0 ? '$outbreakCount ระบาด' : null,
-                  badgeFill: AppColors.redFill,
-                  badgeInk: AppColors.redInk,
-                  onTap: () => context.go('/admin/map'),
-                ),
-                _MenuRow(
-                  // เมนู: จัดการผู้ใช้ -> /admin/users
-                  icon: Icons.people_outline,
-                  iconColor: AppColors.adminBlue,
-                  title: 'จัดการผู้ใช้',
-                  subtitle: 'สิทธิ์ + บทบาท',
-                  onTap: () => context.go('/admin/users'),
-                ),
-              ],
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          // การ์ดตัวเลขสรุป 2x2 (shrinkWrap + ไม่เลื่อนเอง เพราะอยู่ใน ListView)
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+            childAspectRatio: 1.7,
+            children: [
+              _MetricCard(
+                label: 'รอตรวจสอบ',
+                value: '$pending',
+                color: AppColors.adminAmber,
+              ),
+              _MetricCard(
+                label: 'ติดป้ายวันนี้',
+                value: '$labeledToday',
+                color: AppColors.primary,
+              ),
+              _MetricCard(
+                label: 'ผู้ใช้ทั้งหมด',
+                value: '$userCount',
+                color: AppColors.textPrimary,
+              ),
+              _MetricCard(
+                label: 'ความแม่นโมเดล',
+                value: accuracy == null ? '—' : '${(accuracy * 100).round()}%',
+                color: AppColors.adminTeal,
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          // หัวข้อเมนูจัดการ
+          const Text(
+            'เมนูจัดการ',
+            style: TextStyle(
+              fontWeight: FontWeight.w500,
+              fontSize: 15,
+              color: AppColors.textPrimary,
             ),
+          ),
+          const SizedBox(height: 4),
+          _MenuRow(
+            // เมนู: คิวรอตรวจสอบ -> /admin/review (badge = จำนวนที่รออยู่)
+            icon: Icons.inbox_outlined,
+            iconColor: AppColors.adminAmber,
+            title: 'คิวรอตรวจสอบ',
+            subtitle: 'ภาพที่ AI ไม่มั่นใจ',
+            badge: pending > 0 ? '$pending' : null,
+            badgeFill: AppColors.amberFill,
+            badgeInk: AppColors.amberInk,
+            onTap: () => context.go('/admin/review'),
+          ),
+          _MenuRow(
+            // เมนู: ติดป้ายข้อมูล (active learning) -> /admin/labeling
+            icon: Icons.label_outline,
+            iconColor: AppColors.primary,
+            title: 'ติดป้ายข้อมูล',
+            subtitle: 'Active learning loop',
+            onTap: () => context.go('/admin/labeling'),
+          ),
+          _MenuRow(
+            // เมนู: ชุดข้อมูลเทรน -> /admin/dataset (badge = จำนวนตัวอย่าง)
+            icon: Icons.dataset_outlined,
+            iconColor: AppColors.adminTeal,
+            title: 'ชุดข้อมูลเทรน',
+            subtitle: 'เพิ่ม / แก้ไข / ลบ ข้อมูลฝึกโมเดล',
+            badge: datasetCount > 0 ? '$datasetCount' : null,
+            badgeFill: AppColors.tealFill,
+            badgeInk: AppColors.tealInk,
+            onTap: () => context.go('/admin/dataset'),
+          ),
+          _MenuRow(
+            // เมนู: แผนที่เฝ้าระวัง -> /admin/map (badge = จำนวนจุดระบาด)
+            icon: Icons.map_outlined,
+            iconColor: AppColors.error,
+            title: 'แผนที่เฝ้าระวัง',
+            subtitle: 'จุดที่ AI เจอ + วงรัศมี',
+            badge: outbreakCount > 0 ? '$outbreakCount ระบาด' : null,
+            badgeFill: AppColors.redFill,
+            badgeInk: AppColors.redInk,
+            onTap: () => context.go('/admin/map'),
+          ),
+          _MenuRow(
+            // เมนู: จัดการผู้ใช้ -> /admin/users
+            icon: Icons.people_outline,
+            iconColor: AppColors.adminBlue,
+            title: 'จัดการผู้ใช้',
+            subtitle: 'สิทธิ์ + บทบาท',
+            onTap: () => context.go('/admin/users'),
+          ),
+        ],
+      ),
       bottomNavigationBar: const AdminBottomNav(current: 0),
     );
   }

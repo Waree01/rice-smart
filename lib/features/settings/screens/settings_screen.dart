@@ -1,10 +1,10 @@
 // ============================================================
 // settings_screen.dart
 // ------------------------------------------------------------
-// ไฟล์นี้ทำอะไร: หน้าตั้งค่าของแอป รวมลิงก์โปรไฟล์ ทางเข้า/ออกโหมดแอดมิน การเลือกผู้ให้บริการ LLM
-// ของพัสดี การเลือก embedding backend สำหรับ RAG ลิงก์งานวิจัย ข้อมูลเกี่ยวกับแอป และการออกจากระบบ
+// ไฟล์นี้ทำอะไร: หน้าตั้งค่าของแอป รวมลิงก์โปรไฟล์ ทางเข้า/ออกโหมดแอดมิน
+// การเลือก embedding backend สำหรับ RAG ลิงก์งานวิจัย ข้อมูลเกี่ยวกับแอป และการออกจากระบบ
 // อ่านและเขียนสถานะผ่าน Riverpod provider (chatbot_providers, profile_providers)
-// ใช้ LlmGateway/EmbeddingService จากชั้น core และ go_router สำหรับการนำทาง
+// ใช้ EmbeddingService จากชั้น core และ go_router สำหรับการนำทาง
 // ============================================================
 
 import 'package:flutter/material.dart';
@@ -16,22 +16,20 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/services/auth_service.dart';
 import '../../../core/services/embedding_service.dart';
-import '../../../core/services/llm_gateway.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../chatbot/providers/chatbot_providers.dart';
 import '../../profile/providers/profile_providers.dart';
 
-/// Settings screen — LLM preference, RAG backend, profile link, about.
+/// Settings screen — RAG backend, profile link, about.
 ///
 /// หน้าตั้งค่าหลัก เป็น ConsumerWidget (ไม่มี state ภายใน) เพราะค่าทั้งหมดอยู่ใน provider.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
-  // ติดตามค่าจาก provider: LLM ที่เลือก, embedding backend, สถานะ RAG, โปรไฟล์ และสิทธิ์แอดมิน
+  // ติดตามค่าจาก provider: embedding backend, สถานะ RAG, โปรไฟล์ และสิทธิ์แอดมิน
   // (หน้าจะ rebuild อัตโนมัติเมื่อค่าเหล่านี้เปลี่ยน)
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final preferred = ref.watch(preferredLlmProvider);
     final embedding = ref.watch(embeddingBackendProvider);
     final ragReady = ref.watch(ragReadyProvider);
     final profile = ref.watch(profileControllerProvider);
@@ -54,7 +52,7 @@ class SettingsScreen extends ConsumerWidget {
             ),
             title: const Text('ข้อมูลชาวนา'),
             subtitle: const Text(
-              'ชื่อ จังหวัด ขนาดแปลง — ใช้ปรับบริบทของพัสดี',
+              'ชื่อ จังหวัด ขนาดแปลง — ใช้ปรับคำแนะนำของน้องข้าวหอม',
               style: TextStyle(color: AppColors.textMuted),
             ),
             trailing: const Icon(
@@ -115,28 +113,6 @@ class SettingsScreen extends ConsumerWidget {
                   .update(role: 'user'),
             ),
           ],
-          const Divider(),
-          // หมวดเลือกผู้ให้บริการ LLM ของแชทบอทพัสดี สร้างตัวเลือกจากรายการ LlmGateway.providers
-          const _SectionHeader(title: 'ผู้ช่วยของพัสดี (LLM)'),
-          for (final p in LlmGateway.providers)
-            RadioListTile<String>(
-              value: p.id,
-              // ignore: deprecated_member_use
-              groupValue: preferred,
-              title: Text(p.displayName),
-              subtitle: Text(
-                p.model,
-                style: const TextStyle(color: AppColors.textMuted),
-              ),
-              activeColor: AppColors.primary,
-              // เมื่อเลือก provider ใหม่ ให้อัปเดต preferredLlmProvider
-              // ignore: deprecated_member_use
-              onChanged: (v) {
-                if (v != null) {
-                  ref.read(preferredLlmProvider.notifier).state = v;
-                }
-              },
-            ),
           const Divider(),
           // หมวด RAG: แสดงว่าดัชนีค้นหาความรู้พร้อมหรือยัง และให้สลับ embedding backend (ใช้เปรียบเทียบในงานวิจัย)
           const _SectionHeader(title: 'RAG Embedding Backend'),

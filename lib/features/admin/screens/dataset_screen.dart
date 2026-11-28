@@ -6,8 +6,6 @@
 // ข้อมูลมาจาก trainingSamplesProvider / trainingCountsProvider ใน admin_providers.dart
 // ============================================================
 
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -16,6 +14,7 @@ import 'package:intl/intl.dart';
 import '../../../core/constants/canonical_labels.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../models/training_sample.dart';
+import '../../../shared/widgets/storage_image.dart';
 import '../providers/admin_providers.dart';
 
 /// Training-dataset manager (admin). Lists every labelled example with a
@@ -157,7 +156,7 @@ class _BalanceSummary extends StatelessWidget {
   }
 }
 
-/// การ์ดตัวอย่าง 1 ใบ: รูปย่อ (หรือไอคอนถ้าไม่มีไฟล์), ชื่อคลาส, ชนิด · แหล่งที่มา · วันที่แก้ไข
+/// การ์ดตัวอย่าง 1 ใบ: รูปย่อ (หรือไอคอนถ้าไม่มีรูป), ชื่อคลาส, ชนิด · แหล่งที่มา · วันที่แก้ไข
 class _SampleCard extends StatelessWidget {
   final TrainingSample sample;
   final VoidCallback onTap;
@@ -166,8 +165,16 @@ class _SampleCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final path = sample.imagePath;
-    // ถ้าไฟล์รูปไม่มี/หาย ให้แสดงไอคอนตามชนิดแทน
-    final hasImage = path != null && File(path).existsSync();
+    // ถ้าไม่มีรูป/โหลดไม่ได้ ให้แสดงไอคอนตามชนิดแทน
+    final fallback = Container(
+      width: 52,
+      height: 52,
+      color: AppColors.surfaceMuted,
+      child: Icon(
+        sample.isPest ? Icons.bug_report : Icons.local_florist,
+        color: AppColors.textMuted,
+      ),
+    );
 
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 5),
@@ -175,16 +182,14 @@ class _SampleCard extends StatelessWidget {
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         leading: ClipRRect(
           borderRadius: BorderRadius.circular(8),
-          child: hasImage
-              ? Image.file(File(path), width: 52, height: 52, fit: BoxFit.cover)
-              : Container(
+          child: path == null
+              ? fallback
+              : StorageImage(
+                  path: path,
+                  version: sample.updatedAt,
                   width: 52,
                   height: 52,
-                  color: AppColors.surfaceMuted,
-                  child: Icon(
-                    sample.isPest ? Icons.bug_report : Icons.local_florist,
-                    color: AppColors.textMuted,
-                  ),
+                  placeholder: fallback,
                 ),
         ),
         title: Text(

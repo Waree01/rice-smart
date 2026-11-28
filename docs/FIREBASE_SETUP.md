@@ -9,8 +9,12 @@ root unless stated otherwise.
 2. Build -> Authentication -> Get started -> enable **Email/Password**.
 3. Build -> Firestore Database -> Create database -> location
    **asia-southeast1**, **production mode**.
-4. Cloud Messaging is on by default; no extra toggle is needed (topics are used).
-5. Upgrade to the **Blaze** plan (Project settings -> Usage and billing).
+4. Build -> Storage -> **Get started**, **production mode**, location
+   **asia-southeast1** (must match Firestore). The default bucket must exist
+   before the app can upload: `firebase_storage` fails on a project that has
+   not completed this step.
+5. Cloud Messaging is on by default; no extra toggle is needed (topics are used).
+6. Upgrade to the **Blaze** plan (Project settings -> Usage and billing).
    Cloud Functions v2 cannot be deployed on the free Spark plan.
 
 ## 2. Link the CLI
@@ -41,15 +45,15 @@ keys (`**/service-account*.json` is git-ignored).
 3. In Xcode enable the Push Notifications and Background Modes (Remote
    notifications) capabilities for the Runner target.
 
-## 5. Deploy rules, indexes and functions
+## 5. Deploy rules, indexes, storage and functions
 
 ```bash
 npm --prefix functions install
-firebase deploy --only firestore:rules,firestore:indexes,functions
+firebase deploy --only firestore:rules,firestore:indexes,storage,functions
 ```
 
-Indexes take a few minutes to build; the cluster query fails until they are
-ready.
+This also deploys `storage.rules`. Indexes take a few minutes to build; the cluster, review-queue and feed
+queries fail until they are ready.
 
 ## 6. Bootstrap the first admin
 
@@ -106,3 +110,5 @@ npm --prefix functions run test:rules
 This runs `test/rules.test.ts` against the Firestore emulator via
 `firebase emulators:exec`. Known limitation: rules cannot loop, so only the
 first element of an alert's `targetGeohash4` is type/size checked.
+Storage rules are not covered by this harness (it needs the Storage
+emulator); verify them manually after deploy.

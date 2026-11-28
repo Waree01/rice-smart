@@ -1,17 +1,19 @@
 # RiceSmart Backend Design (Firebase)
 
 Status: authoritative spec for the production backend. Every service that
-holds shared state (reports, clusters, alerts, users) reads/writes Firestore;
-the device keeps only a cache plus private data (exact GPS, read-state).
+holds shared state (reports, clusters, alerts, users, review queue, training
+dataset, community feed) reads/writes Firestore/Storage; the device keeps only
+a cache plus private data (exact GPS, read-state, diagnosis history).
 
 ## Stack
 
 - Firebase Auth (email/password). Admin = custom claim `admin: true`.
 - Cloud Firestore with offline persistence enabled (writes queue offline).
 - Firebase Cloud Messaging, topic based. Topic name: `alerts_<geohash4>`.
+- Cloud Storage for Firebase (JPEG photos, default bucket, asia-southeast1).
 - Cloud Functions v2 (TypeScript, Node 22) in `functions/`.
 - Client: Flutter (`firebase_core`, `firebase_auth`, `cloud_firestore`,
-  `firebase_messaging`, `cloud_functions`, `flutter_local_notifications`,
+  `firebase_messaging`, `firebase_storage`, `cloud_functions`, `flutter_local_notifications`,
   `flutter_map` + `latlong2`, `dart_geohash`, `geolocator`).
 
 ## Privacy rule
@@ -31,10 +33,15 @@ from it for FCM topic routing.
 | provinceTh | string? | |
 | geohash5 | string? | from profile location |
 | geohash4 | string? | prefix of geohash5 |
+| status | 'active' \| 'suspended' | missing = active; only admins write it |
+| labelCount | int | review samples labeled; only Cloud Functions write it |
 | createdAt / updatedAt | timestamp | serverTimestamp |
 
-Rules: read own doc, or admin reads any. Create/update own doc but `role`
-may not be changed by the client (keep `farmer`). Admin may update others.
+Rules: read own doc, or admin reads any. Create own doc as `farmer` without
+`status`/`labelCount`. An owner update may not touch `role`, `status` or
+`labelCount` (checked via `affectedKeys`). Admin may update others. The
+`notSuspended()` helper (a missing user doc counts as active) gates creating
+posts, comments and review samples.
 
 ### reports/{uid}_{conditionId}_{utcDay}
 Deterministic id = one report per user per condition per UTC day (dedup).
@@ -94,6 +101,88 @@ Clusters with reportCount < 2 are deleted.
 Rules: read any signed-in user. Create: admin only with type/length checks.
 Update: admin only and only the `active` field may change.
 
+### review_samples/{uuid}
+Active-learning queue: written by the farmer app when confidence < 0.75.
+| field | type | notes |
+|---|---|---|
+| uid | string | == auth uid |
+| kind | 'disease' \| 'pest' | |
+| aiGuessId, aiGuessTh | string | `^[a-z0-9_]+$` (<= 40), Thai name (<= 60) |
+| confidence | number | 0..1, < 0.75 on create |
+| imagePath | string? | `review_images/{uid}/{id}.jpg`; null if the upload failed |
+| status | 'pending' \| 'labeled' \| 'skipped' | `pending` on create |
+| correctedLabelId | string? | null until labeled |
+| createdAt | timestamp | == request.time |
+| reviewedAt, reviewedBy | timestamp?, string? | set by the admin who labels |
+
+Rules: create by a signed-in, non-suspended user with a strict shape; read
+and update admin only (update may change only `status`, `correctedLabelId`,
+`reviewedAt`, `reviewedBy`; `reviewedBy == auth.uid`); no delete.
+Index: `status ASC, createdAt ASC`.
+
+### training_samples/{uuid or review id}
+Admin-curated dataset. The id is a uuid for manual entries, or the review
+sample id when the Cloud Function creates it (idempotent).
+| field | type |
+|---|---|
+| kind | 'disease' \| 'pest' |
+| labelId | string (`^[a-z0-9_]+$`, <= 40) |
+| imagePath | string? (`training_images/{id}.jpg`, or a `review_images/...` path when source is `review`) |
+| note | string? (<= 500) |
+| source | 'manual' \| 'review' \| 'community' |
+| createdAt, updatedAt | timestamp |
+
+Rules: admin only for read/create/update/delete; `updatedAt == request.time`,
+`createdAt` unchanged on update.
+
+### posts/{uuid}
+Community feed. Likes and comments live inside the post document.
+| field | type | notes |
+|---|---|---|
+| authorId | string | == auth uid |
+| authorName | string | 1..80 |
+| provinceTh | string? | <= 40 |
+| text | string | 0..1000; text or image is required |
+| imagePath | string? | `post_images/{uid}/{id}.jpg` |
+| isOfficial | bool | true only when the author is an admin |
+| createdAt | timestamp | == request.time |
+| updatedAt | timestamp? | set on author edits |
+| likedBy | string[] | uids; empty on create; <= 5000 |
+| comments | map[] | `{id, authorId, authorName, text 1..500, createdAt}`; <= 200 |
+
+Derived client-side: like count = `likedBy.length`, liked-by-me =
+`likedBy.contains(myUid)`, comment count = `comments.length`.
+
+Rules: read any signed-in user. Create: non-suspended, strict shape. Update,
+one of three shapes:
+- like toggle: only `likedBy` changes, and the set difference between new
+  and old (one direction) is exactly `{auth.uid}`, the other direction is empty;
+- comment append: only `comments` changes, exactly one element is appended
+  (`new[0:old.size] == old`, list-slice equality, since rules cannot loop),
+  its `authorId == auth.uid`, text/name length checked, user not suspended;
+- author edit: author only, only `text`, `imagePath`, `updatedAt`.
+
+Delete: the author (not for official posts) or an admin.
+Index: `isOfficial DESC, createdAt DESC`. Client query orders by both fields,
+limit 100, as a stream.
+
+Design limit: arrays keep reads cheap (one doc per post) but a document is
+capped at 1 MiB and rules cannot loop. The caps (5000 likes, 200 comments)
+are acceptable for a thesis-scale deployment; if it ever grows, move to
+`likes`/`comments` subcollections with counters.
+
+## Storage layout
+
+Default bucket, rules in `storage.rules`. Only JPEG, compressed on device
+(longest side 1024 px).
+| path | create | read | delete |
+|---|---|---|---|
+| `review_images/{uid}/{file}` | owner, < 1 MB | owner or admin | admin |
+| `post_images/{uid}/{file}` | owner, < 1 MB | any signed-in user | owner or admin |
+| `training_images/{file}` | admin, < 2 MB | admin | admin |
+
+Objects are never updated; everything else is denied.
+
 ## Cloud Functions
 
 1. `onReportWritten` (Firestore trigger on `reports/{id}`): recompute the
@@ -111,7 +200,14 @@ Update: admin only and only the `active` field may change.
    than 14 days.
 4. `setAdminRole` (callable): caller must have `admin` claim; sets/unsets
    the claim for a target uid and mirrors `users/{uid}.role`.
-5. `scripts/bootstrap-admin.ts`: one-off script run with a service account
+5. `onReviewSampleLabeled` (Firestore trigger on `review_samples/{id}`
+   update): when `status` goes `pending` -> `labeled`, create
+   `training_samples/{id}` (source `review`, same image path) with `create()`
+   so a duplicate event is a no-op (ALREADY_EXISTS is ignored and the counter
+   is not incremented twice), then increment `users/{reviewedBy}.labelCount`.
+   The decision logic is the pure function `trainingFromReview`
+   (`functions/src/training-from-review.ts`).
+6. `scripts/bootstrap-admin.ts`: one-off script run with a service account
    to grant the first admin (documented in docs/FIREBASE_SETUP.md).
 
 ## Client services (Flutter)
@@ -127,6 +223,11 @@ Update: admin only and only the `active` field may change.
 - `CommunityReportsService`: `submit(...)` writes `reports/{deterministic id}`;
   `watchClusters()` / `clusters()` read `clusters` (admin). No local store,
   no demo seed.
+- Phase 2 services read/write the collections above with the same DI rule:
+  review queue (`review_samples` + `review_images/`), training dataset
+  (`training_samples` + `training_images/`), community feed (`posts` +
+  `post_images/`), user directory (`users` stream; role changes go through
+  the `setAdminRole` callable, status through a direct update).
 - `AlertService`: `broadcast(...)` writes `alerts`; `active()` queries
   `active == true && expiresAt > now`; `activeFor(lat, lon)` filters by
   haversine distance <= radiusKm + 1 km margin; `activeForProvince(p)`
@@ -152,8 +253,14 @@ Every service takes optional `FirebaseFirestore?` / `FirebaseAuth?` /
 `FirebaseMessaging?` constructor parameters so tests inject
 `fake_cloud_firestore` / `firebase_auth_mocks` without `Firebase.initializeApp`.
 
-## Out of scope for this phase (phase 2)
+## Known limits
 
-Community feed, review queue, training dataset, user directory move to
-Firestore later. Their demo seeds remain for now and are listed in
-docs/BACKEND_DESIGN.md as technical debt.
+- Dashboard stats are computed client-side from the latest 500 review samples.
+- Storage objects can be orphaned if the Firestore write after an upload is
+  rejected.
+
+Both are acceptable at thesis scale.
+
+## Out of scope
+
+Diagnosis history stays on the farmer's phone (personal data). No weather.

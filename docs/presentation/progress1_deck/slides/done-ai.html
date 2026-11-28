@@ -1,0 +1,27 @@
+<section id="done-ai" data-transition="fade">
+<p class="eyebrow">3 · งานที่ทำเสร็จแล้ว</p>
+<h2>โมเดล AI สองตัว เทรนเสร็จและใช้งานบนมือถือแล้ว</h2>
+<div class="stats compact">
+<div class="stat gold"><p class="num">87.8%</p><p class="lbl">Test accuracy โมเดลโรคใบข้าว (TFLite บนมือถือ 87.4%)</p></div>
+<div class="stat gold"><p class="num">87.9%</p><p class="lbl">Test accuracy โมเดลแมลงศัตรูข้าว (TFLite บนมือถือ 87.0%)</p></div>
+<div class="stat"><p class="num">2.59 MB</p><p class="lbl">ขนาดต่อโมเดลหลัง INT8 quantization (เกณฑ์ &lt; 15 MB)</p></div>
+<div class="stat"><p class="num">ผ่านทุกเกณฑ์</p><p class="lbl">accuracy ≥ 80% / 70% · INT8 drop ≤ 2 จุด · ขนาดไฟล์</p></div>
+</div>
+<div class="grid2">
+<div class="card">
+<h3>โมเดลโรคใบข้าว · 5 คลาส</h3>
+<p>โรคไหม้ · โรคใบจุดสีน้ำตาล · โรคขอบใบแห้ง · โรคใบสีส้ม (ตุงโกร) · ใบปกติ</p>
+<p>ชุดข้อมูล Paddy Doctor 10,407 รูป (ภาพนาจริง) + Rice-Leaf-Disease 7,420 รูป · ชุดทดสอบ 1,198 รูป · Macro F1 0.877</p>
+<p class="fix">จุดเด่น: ใบปกติ precision 0.966 โมเดลแทบไม่เตือนผิดเมื่อใบไม่เป็นโรค</p>
+</div>
+<div class="card gold">
+<h3>โมเดลแมลงศัตรูข้าว · 5 คลาส</h3>
+<p>เพลี้ยกระโดดสีน้ำตาล · หนอนกอข้าว · หนอนห่อใบข้าว · เพลี้ยจักจั่นสีเขียว · แมลงบั่ว</p>
+<p>ชุดข้อมูล Zenodo Rice Pest 3,156 รูป · ชุดทดสอบ 231 รูป · Macro F1 0.868</p>
+<p class="fix">จุดเด่น: แมลงบั่วและหนอนกอ F1 มากกว่า 0.90 · จุดอ่อน: เพลี้ยกระโดด F1 0.754</p>
+</div>
+</div>
+<p class="muted">MobileNetV2 Transfer Learning · เทรน 2 ขั้น · augmentation หนักเพื่อลดช่องว่าง lab-to-field · ผลรายคลาสและ confusion matrix อยู่ในเด็คผลการประเมินโมเดล</p>
+<div class="foot"><p>RiceSmart · รายงานความคืบหน้าครั้งที่ 1 · ที่มา: ml/*/training_report.json</p><p class="pg"></p></div>
+<aside>โมเดลทั้งสองฝังในแอปแล้วและโหลดชื่อคลาสจากไฟล์ labels ตอนรัน จึงเพิ่มคลาสในอนาคตได้โดยไม่แก้โค้ดแอป ถ้าอาจารย์ถามเชิงลึกเรื่องผลรายคลาส ให้เปิดเด็คผลโมเดลประกอบ</aside>
+</section>

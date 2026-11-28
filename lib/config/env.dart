@@ -57,13 +57,14 @@ abstract class Env {
   /// True once `load()` has completed (or silently failed).
   static bool get isLoaded => _loaded;
 
-  /// Map of provider id → api key. Used by `LlmGateway.sendMessage`.
+  /// Map of chat provider id → api key. Used by `LlmGateway.sendMessage`.
+  /// Only Typhoon answers Pasadee chat. The Claude/Gemini keys above are
+  /// currently unused (the cloud vision second opinion was removed; image
+  /// analysis is on-device only) and the OpenAI key serves the optional
+  /// embedding backend, not the chat gateway.
   ///
-  /// (ภาษาไทย) แผนที่ id ผู้ให้บริการ -> API key ให้ LlmGateway เลือกใช้ตามโมเดลที่ผู้ใช้ตั้งไว้
+  /// (ภาษาไทย) แผนที่ id ผู้ให้บริการแชต -> API key ให้ LlmGateway ใช้ (ปัจจุบันมีเฉพาะ Typhoon)
   static Map<String, String> get providerKeys => {
-        'claude': claudeApiKey,
-        'gpt': openaiApiKey,
-        'gemini': geminiApiKey,
         'typhoon': typhoonApiKey,
       };
 }

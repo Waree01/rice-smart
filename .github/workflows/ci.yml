@@ -45,6 +45,9 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Provide .env asset (empty keys)
+        run: cp -n .env.example .env
+
       - name: Install dependencies
         run: flutter pub get
 
@@ -68,6 +71,9 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
+
+      - name: Provide .env asset (empty keys)
+        run: cp -n .env.example .env
 
       - name: Install dependencies
         run: flutter pub get
@@ -191,6 +197,9 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Provide .env asset (empty keys)
+        run: cp -n .env.example .env
+
       - name: Install dependencies
         run: flutter pub get
 
@@ -219,6 +228,9 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
+
+      - name: Provide .env asset (empty keys)
+        run: cp -n .env.example .env
 
       - name: Install dependencies
         run: |

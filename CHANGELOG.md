@@ -22,6 +22,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Chatbot renamed for users from "พัสดี" to "น้องข้าวหอม" and described everywhere as a virtual farmer (ชาวนาเสมือน) to ask about rice; persona now speaks as น้องข้าวหอม with "ค่ะ". Internal code name stays `Pasadee`
+- Pasadee chatbot now uses Typhoon only: Claude, GPT and Gemini removed from the LLM gateway, the provider picker removed from the chat and settings screens, and `Env.providerKeys` reduced to `typhoon`
+- Typhoon model updated to `typhoon-v2.5-30b-a3b-instruct` (the 70B model was retired on 2025-08-20)
+- `.env` is now a bundled asset (alongside `.env.example`) so local keys are actually read; CI copies `.env.example` to `.env` before building
+- FlutterFire packages aligned on firebase-ios-sdk 13.2.0 (core 5.2, auth 7.1, firestore 7.2, functions 7.1, messaging 17.1) to resolve the SwiftPM conflict with `firebase_storage` 14.1
 - Outbreak reports, clusters and alerts moved from SharedPreferences to Firestore; demo seeds for reports removed
 - Hard-coded admin access code removed; admin role now requires a server-side custom claim
 - Dropped unused Hive init; stale weather/yield tests removed

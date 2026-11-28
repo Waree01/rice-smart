@@ -18,12 +18,17 @@ All state flows through Riverpod. Screens never call services directly
 ## Core services
 
 ### LlmGateway
-- Centralizes all LLM calls.
+- Centralizes all chatbot LLM calls.
 - Injects Pasadee persona as the system prompt.
-- Priority: `typhoon → claude → gemini → gpt`.
-- Skips providers with empty API keys so partial configuration works.
-- Adapter methods per provider — each adapter converts the shared
-  `ChatMessage` list into the provider's expected wire format.
+- Single provider: Typhoon (`typhoon-v2.5-30b-a3b-instruct`), chosen
+  because it is Thai-native. Claude/GPT/Gemini were removed from the chat
+  chain. The cloud vision "second opinion" was removed as well (2026-11-28):
+  disease/pest photos are analysed on-device only and never leave the
+  phone. The OpenAI key serves only the optional embedding backend.
+- The provider catalogue / fail-over walk is kept generic so another
+  provider can be re-added by registering one config and one adapter.
+- Adapter converts the shared `ChatMessage` list into Typhoon's
+  OpenAI-compatible chat-completions format.
 
 ### WeatherService
 - Primary: TMD `/forecast/location/daily/at` (token required).

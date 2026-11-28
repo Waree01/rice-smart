@@ -8,7 +8,7 @@
 PRODUCT_NAME = rice_smart
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = com.nenoteerawat.riceSmart
+PRODUCT_BUNDLE_IDENTIFIER = com.nongningwarisara.riceSmart
 
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = Copyright © 2026 com.nenoteerawat. All rights reserved.

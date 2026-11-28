@@ -1,0 +1,40 @@
+<section id="architecture" class="alt" data-transition="fade">
+<p class="eyebrow">3 · งานที่ทำเสร็จแล้ว</p>
+<h2>สถาปัตยกรรมระบบที่สร้างขึ้นแล้ว</h2>
+<div class="arch">
+<div class="node" style="width:600px">
+<h3>มือถือเกษตรกร / แอดมิน</h3>
+<p class="cap">Flutter · ทำงานหลักได้แบบออฟไลน์</p>
+<div class="box green"><p class="t">UI 25 หน้าจอ → Riverpod → Services</p><p>GoRouter แยกเส้นทางเกษตรกรและแอดมิน</p></div>
+<div class="box"><p class="t">TensorFlow Lite · 2 โมเดล INT8</p><p>วินิจฉัยโรคและแมลงบนเครื่อง 224×224</p></div>
+<div class="box"><p class="t">ฐานความรู้ภาษาไทย (JSON) + RAG</p><p>โรค แมลง ระยะการปลูก แนวปฏิบัติ</p></div>
+<div class="box"><p class="t">SQLite + Secure Storage</p><p>ประวัติการวินิจฉัย · พิกัด GPS เข้ารหัส</p></div>
+</div>
+<div class="arrow" style="width:112px">
+<x-shape kind="arrow-right"></x-shape>
+<p>รายงาน geohash-5<br>โพสต์ · รูป</p>
+</div>
+<div class="node" style="width:560px">
+<h3>Firebase · asia-southeast1</h3>
+<p class="cap">ข้อมูลที่ใช้ร่วมกันทั้งหมด</p>
+<div class="box green"><p class="t">Authentication</p><p>อีเมล/รหัสผ่าน · custom claim แอดมิน</p></div>
+<div class="box"><p class="t">Firestore + Storage</p><p>users · reports · clusters · alerts · review_samples · posts</p></div>
+<div class="box"><p class="t">Cloud Functions v2</p><p>จัดกลุ่มการระบาด · กระจายแจ้งเตือน · ป้ายกำกับ → ชุดข้อมูล</p></div>
+<div class="box"><p class="t">Cloud Messaging</p><p>หัวข้อแจ้งเตือนรายเซลล์ geohash-4</p></div>
+</div>
+<div class="arrow" style="width:112px">
+<x-shape kind="arrow-right"></x-shape>
+<p>แชต · แผนที่</p>
+</div>
+<div class="node" style="width:280px">
+<h3>บริการภายนอก</h3>
+<p class="cap">ใช้เมื่อออนไลน์</p>
+<div class="box green"><p class="t">Typhoon LLM</p><p>แชตบอทน้องข้าวหอม</p></div>
+<div class="box"><p class="t">OpenStreetMap</p><p>แผ่นแผนที่การระบาด</p></div>
+<div class="box"><p class="t">Google Colab</p><p>ฝึกสอนโมเดล (นอกแอป)</p></div>
+</div>
+</div>
+<p class="muted">หลักการ: พิกัดจริงไม่ออกจากเครื่อง · วินิจฉัยได้โดยไม่ใช้อินเทอร์เน็ต · ข้อมูลที่ใช้ร่วมกันอยู่บน Firestore ไม่มีข้อมูลจำลอง</p>
+<div class="foot"><p>RiceSmart · รายงานความคืบหน้าครั้งที่ 1</p><p class="pg"></p></div>
+<aside>ปัจจุบันแอปเรียก Typhoon ตรงจากเครื่อง ในคืบหน้า #2 จะย้ายไปผ่าน Cloud Function เพื่อไม่ให้คีย์อยู่ในแอป</aside>
+</section>

@@ -3,7 +3,7 @@
 // ------------------------------------------------------------
 // ไฟล์นี้ทำอะไร: ฟอร์มเพิ่ม/แก้ไขตัวอย่างข้อมูลเทรน 1 รายการ (รูป, ชนิดโรค/ศัตรูพืช, ป้ายคลาส, บันทึกเพิ่มเติม)
 // เปิดจาก dataset_screen.dart: ถ้าไม่มี existing = เพิ่มใหม่, มี existing = แก้ไข/ลบ
-// บันทึกผ่าน TrainingDataService (admin_providers.dart) แล้วสั่ง refreshAdmin ให้รายการโหลดใหม่
+// บันทึกผ่าน TrainingDataService (admin_providers.dart) ลง Firestore + Storage (รายการอัปเดตเองผ่าน stream)
 // ============================================================
 
 import 'dart:io';
@@ -12,11 +12,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:rice_smart/core/utils/image_picker_compat.dart';
 
 import '../../../core/constants/canonical_labels.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../models/community_report.dart' show ReportKind;
 import '../../../models/training_sample.dart';
+import '../../../shared/widgets/storage_image.dart';
 import '../providers/admin_providers.dart';
 
 /// Add / edit one training example (admin). Opened from the dataset
@@ -39,8 +41,11 @@ class _DatasetEditScreenState extends ConsumerState<DatasetEditScreen> {
   /// id ของป้ายคลาสที่เลือก (null = ยังไม่เลือก จึงยังบันทึกไม่ได้)
   String? _labelId;
 
-  /// path ไฟล์รูปในเครื่อง (ไม่บังคับ)
+  /// path ไฟล์รูปที่เพิ่งเลือกในเครื่อง (ยังไม่อัปโหลด)
   String? _imagePath;
+
+  /// path ของรูปเดิมใน Storage (โหมดแก้ไข)
+  String? _remoteImage;
 
   /// ตัวควบคุมช่องบันทึกเพิ่มเติม ต้อง dispose ตอนปิดหน้า
   late final TextEditingController _note;
@@ -58,7 +63,7 @@ class _DatasetEditScreenState extends ConsumerState<DatasetEditScreen> {
     final e = widget.existing;
     _kind = e?.kind ?? ReportKind.disease;
     _labelId = e?.labelId;
-    _imagePath = e?.imagePath;
+    _remoteImage = e?.imagePath;
     _note = TextEditingController(text: e?.note ?? '');
   }
 
@@ -70,8 +75,7 @@ class _DatasetEditScreenState extends ConsumerState<DatasetEditScreen> {
 
   /// เลือกรูปจากกล้องหรือคลังภาพ (ย่อความกว้างไม่เกิน 1280 px เพื่อประหยัดพื้นที่)
   Future<void> _pickImage(ImageSource source) async {
-    final picked =
-        await ImagePicker().pickImage(source: source, maxWidth: 1280);
+    final picked = await pickImageCompat(source: source, maxWidth: 1280);
     if (picked != null && mounted) {
       setState(() => _imagePath = picked.path);
     }
@@ -86,23 +90,37 @@ class _DatasetEditScreenState extends ConsumerState<DatasetEditScreen> {
     // โน้ตว่างให้เก็บเป็น null ไม่ใช่สตริงว่าง
     final note = _note.text.trim().isEmpty ? null : _note.text.trim();
     // แก้ไขแถวเดิมตาม id / หรือเพิ่มแถวใหม่
-    if (_isEdit) {
-      await service.update(
-        widget.existing!.id,
-        kind: _kind,
-        labelId: _labelId,
-        imagePath: _imagePath,
-        note: note,
+    try {
+      if (_isEdit) {
+        await service.update(
+          widget.existing!.id,
+          kind: _kind,
+          labelId: _labelId,
+          localImagePath: _imagePath,
+          note: note,
+        );
+      } else {
+        await service.add(
+          kind: _kind,
+          labelId: _labelId!,
+          localImagePath: _imagePath,
+          note: note,
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('บันทึกไม่สำเร็จ กรุณาลองใหม่')),
       );
-    } else {
-      await service.add(
-        kind: _kind,
-        labelId: _labelId!,
-        imagePath: _imagePath,
-        note: note,
+      return;
+    }
+    // รูปถูกเขียนทับที่ path เดิม: ล้างแคช URL เพื่อให้โหลดรูปใหม่
+    if (_isEdit && _imagePath != null) {
+      ref.invalidate(
+        storageUrlProvider('training_images/${widget.existing!.id}.jpg'),
       );
     }
-    refreshAdmin(ref);
     if (mounted) context.pop();
   }
 
@@ -127,8 +145,15 @@ class _DatasetEditScreenState extends ConsumerState<DatasetEditScreen> {
       ),
     );
     if (ok != true) return;
-    await ref.read(trainingDataServiceProvider).delete(widget.existing!.id);
-    refreshAdmin(ref);
+    try {
+      await ref.read(trainingDataServiceProvider).delete(widget.existing!.id);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('ลบไม่สำเร็จ กรุณาลองใหม่')),
+      );
+      return;
+    }
     if (mounted) context.pop();
   }
 
@@ -136,7 +161,7 @@ class _DatasetEditScreenState extends ConsumerState<DatasetEditScreen> {
   Widget build(BuildContext context) {
     // ป้ายที่เลือกได้ขึ้นกับชนิดที่เลือกอยู่ (โรค/ศัตรูพืช)
     final labels = CanonicalLabels.forKind(isPest: _kind == ReportKind.pest);
-    final hasImage = _imagePath != null && File(_imagePath!).existsSync();
+    final hasImage = _imagePath != null || _remoteImage != null;
 
     return Scaffold(
       appBar: AppBar(
@@ -162,12 +187,19 @@ class _DatasetEditScreenState extends ConsumerState<DatasetEditScreen> {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(12),
               child: hasImage
-                  ? Image.file(
-                      File(_imagePath!),
-                      height: 200,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
-                    )
+                  ? (_imagePath != null
+                      ? Image.file(
+                          File(_imagePath!),
+                          height: 200,
+                          width: double.infinity,
+                          fit: BoxFit.cover,
+                        )
+                      : StorageImage(
+                          path: _remoteImage,
+                          version: widget.existing?.updatedAt,
+                          height: 200,
+                          width: double.infinity,
+                        ))
                   : Container(
                       height: 200,
                       width: double.infinity,

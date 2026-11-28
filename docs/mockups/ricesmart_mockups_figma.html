@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RiceSmart — Mockups</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.7.0/dist/tabler-icons.min.css">
+<style>
+:root{
+  --surface-2:#ffffff; --surface-1:#f4f5f0; --surface-0:#eaeae3;
+  --border:rgba(20,20,15,.12); --border-strong:rgba(20,20,15,.22);
+  --text-primary:#1c1f1a; --text-secondary:#5d6657; --text-muted:#8c8d83;
+  --font-sans:system-ui,-apple-system,"Segoe UI","Noto Sans Thai",sans-serif;
+  --radius:8px;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#dfe3d8;font-family:var(--font-sans);color:var(--text-primary);padding:32px}
+h1{font-size:26px;font-weight:500;margin:0 0 4px}
+.lead{color:#46503f;margin:0 0 28px;font-size:14px}
+.sec{font-size:14px;font-weight:500;color:#2C5F2D;margin:26px 0 14px;display:flex;align-items:center;gap:8px}
+.sec .ti{font-size:18px}
+.tag-new{font-size:11px;color:#fff;background:#6F9E3F;padding:2px 8px;border-radius:20px;font-weight:500}
+.tag-old{font-size:11px;color:#fff;background:#8c8d83;padding:2px 8px;border-radius:20px;font-weight:500}
+.rule{background:#fff;border-left:3px solid #6F9E3F;padding:10px 14px;margin:0 0 16px;font-size:13px;color:#46503f;line-height:1.6;border-radius:0;max-width:760px}
+.rule b{color:#1c1f1a;font-weight:500}
+.grid{display:flex;flex-wrap:wrap;gap:20px}
+.ph{width:208px;flex:0 0 208px}
+.ph-screen{background:var(--surface-2);border:0.5px solid var(--border);border-radius:22px;overflow:hidden;height:410px;display:flex;flex-direction:column}
+.ph-cap{font-size:12px;color:#46503f;text-align:center;margin-top:8px}
+.ph-cap b{color:#1c1f1a;font-weight:500;display:block;font-size:12.5px}
+.bar{height:22px;background:var(--surface-1);display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-size:9px;color:var(--text-muted)}
+.appbar{padding:10px 12px;display:flex;align-items:center;gap:8px;color:#fff;background:#3B6D11}
+.appbar .ti{font-size:16px}
+.appbar span{font-size:13px;font-weight:500}
+.body{padding:12px;flex:1;overflow:hidden;display:flex;flex-direction:column;gap:9px}
+.center{align-items:center;justify-content:center;text-align:center}
+.logo{width:52px;height:52px;border-radius:16px;background:#EAF3DE;display:flex;align-items:center;justify-content:center;color:#3B6D11;font-size:26px;margin:0 auto}
+.h{font-size:15px;font-weight:500;color:var(--text-primary);margin:0}
+.sub{font-size:11px;color:var(--text-secondary);margin:0;line-height:1.5}
+.sbtn{display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;border-radius:9px;font-size:11.5px;border:0.5px solid var(--border);background:var(--surface-2);color:var(--text-primary)}
+.sbtn .ti{font-size:15px}
+.fb{background:#1877F2;color:#fff;border-color:#1877F2}
+.gg{color:#444441}
+.primary{background:#639922;color:#fff;border:none;justify-content:center;font-weight:500}
+.input{width:100%;border:0.5px solid var(--border-strong);border-radius:9px;padding:9px 10px;font-size:11.5px;color:var(--text-muted);background:var(--surface-1)}
+.tile{border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:5px}
+.tile .ti{font-size:20px}.tile b{font-size:12px;font-weight:500}.tile small{font-size:9.5px;opacity:.8}
+.tg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.wcard{background:#E1F5EE;border-radius:12px;padding:10px;display:flex;align-items:center;gap:10px;color:#0F6E56}
+.wcard .ti{font-size:26px}.wcard b{font-size:16px;font-weight:500}.wcard small{font-size:9.5px}
+.nav{height:30px;border-top:0.5px solid var(--border);display:flex;align-items:center;justify-content:space-around;color:var(--text-muted);font-size:15px}
+.nav .on{color:#639922}
+.cam{flex:1;background:#173404;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#C0DD97;font-size:30px}
+.frame{width:80px;height:80px;border:2px solid #97C459;border-radius:10px}
+.rescard{border:0.5px solid var(--border);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:5px}
+.pill{align-self:flex-start;font-size:9px;padding:2px 8px;border-radius:20px;font-weight:500}
+.bubble{max-width:78%;padding:7px 9px;border-radius:12px;font-size:10.5px;line-height:1.45}
+.bot{background:var(--surface-1);color:var(--text-primary);align-self:flex-start;border-bottom-left-radius:3px}
+.me{background:#639922;color:#fff;align-self:flex-end;border-bottom-right-radius:3px}
+.metric{background:var(--surface-1);border-radius:10px;padding:9px}
+.metric small{font-size:9.5px;color:var(--text-secondary)}.metric b{font-size:18px;font-weight:500;display:block}
+.row{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:0.5px solid var(--border);font-size:11px}
+.thumb{width:34px;height:34px;border-radius:7px;background:#EAF3DE;display:flex;align-items:center;justify-content:center;color:#3B6D11;font-size:16px;flex-shrink:0}
+.av{width:30px;height:30px;border-radius:50%;background:#E1F5EE;color:#0F6E56;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:500;flex-shrink:0}
+.tag{font-size:8.5px;padding:2px 7px;border-radius:6px;background:#FAEEDA;color:#854F0B;font-weight:500}
+.badge{margin-left:auto;font-size:8.5px;padding:2px 7px;border-radius:6px}
+.lblrow{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:10px;padding:5px 9px;border-radius:20px;border:0.5px solid var(--border);color:var(--text-secondary)}
+.chip.sel{background:#639922;color:#fff;border-color:#639922}
+.map{position:relative;flex:1;border-radius:12px;overflow:hidden;background:
+  repeating-linear-gradient(0deg,#EAF3DE,#EAF3DE 22px,#E1E9D4 22px,#E1E9D4 44px),
+  repeating-linear-gradient(90deg,transparent,transparent 30px,rgba(99,153,34,.08) 30px,rgba(99,153,34,.08) 60px)}
+.road{position:absolute;background:var(--surface-2)}
+.radius{position:absolute;border-radius:50%;background:rgba(226,75,74,.18);border:1.5px dashed #A32D2D}
+.pin{position:absolute;width:13px;height:13px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:1.5px solid #fff}
+.pin.red{background:#A32D2D}.pin.amber{background:#BA7517}
+.maptag{position:absolute;font-size:9px;font-weight:500;padding:2px 7px;border-radius:20px;background:#A32D2D;color:#fff}
+.legend{display:flex;gap:12px;font-size:9.5px;color:var(--text-secondary);align-items:center}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:4px;vertical-align:middle}
+.alert{background:#FCEBEB;border:0.5px solid #F09595;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:5px}
+.alert .top{display:flex;align-items:center;gap:7px;color:#A32D2D;font-weight:500;font-size:12.5px}
+.alert .top .ti{font-size:18px}
+.kv{display:flex;justify-content:space-between;font-size:11px;padding:6px 0;border-bottom:0.5px solid var(--border)}
+.kv span:first-child{color:var(--text-secondary)}.kv b{font-weight:500}
+.danger{background:#A32D2D;color:#fff;border:none;font-weight:500}
+.ghost{color:var(--text-secondary)}
+.statbar{display:flex;gap:8px}
+.statbar .s{flex:1;background:var(--surface-1);border-radius:9px;padding:7px;text-align:center}
+.statbar small{font-size:9px;color:var(--text-secondary);display:block}.statbar b{font-size:16px;font-weight:500}
+.preview{background:#3B6D11;color:#fff;border-radius:12px;padding:10px;display:flex;gap:9px;align-items:flex-start}
+.preview .ti{font-size:20px;flex-shrink:0;margin-top:1px}
+.preview b{font-size:12px;font-weight:500;display:block;margin-bottom:2px}.preview small{font-size:10px;opacity:.9;line-height:1.45}
+</style>
+</head>
+<body>
+
+<h1>RiceSmart — App Mockups</h1>
+<p class="lead">หน้าจอทั้งหมด 25 หน้า · นำเข้า Figma ผ่านปลั๊กอิน html.to.design (โหมด Paste code)</p>
+
+<div class="sec"><i class="ti ti-login-2"></i>ขั้นตอนสมัคร / เริ่มต้นใช้งาน <span class="tag-new">ใหม่</span></div>
+<div class="grid">
+
+  <div class="ph"><div class="ph-screen" style="height:auto;min-height:410px">
+    <div class="bar"><span>9:41</span><span><i class="ti ti-wifi"></i> <i class="ti ti-battery"></i></span></div>
+    <div class="body" style="gap:7px;padding:14px 13px">
+      <div class="logo" style="width:44px;height:44px;border-radius:13px;font-size:22px"><i class="ti ti-plant-2"></i></div>
+      <div style="text-align:center"><p class="h" style="font-size:17px">RiceSmart</p><p class="sub" style="font-size:9.5px">ผู้ช่วยชาวนาอัจฉริยะ · วินิจฉัยโรคข้าว · ศัตรูพืช</p></div>
+      <div style="display:flex;gap:4px;background:var(--surface-0);border-radius:10px;padding:3px">
+        <div style="flex:1;text-align:center;padding:6px;border-radius:7px;background:#fff;border:0.5px solid var(--border);font-size:10.5px;font-weight:500;color:#3B6D11">สมัครสมาชิก</div>
+        <div style="flex:1;text-align:center;padding:6px;font-size:10.5px;color:var(--text-secondary)">เข้าสู่ระบบ</div>
+      </div>
+      <div><p class="sub" style="margin-bottom:3px;font-size:9.5px">ชื่อผู้ใช้งาน</p><div class="input" style="padding:7px 9px"><i class="ti ti-user" style="color:#639922"></i> เช่น ลุงสมชาย ชาวนา</div></div>
+      <div><p class="sub" style="margin-bottom:3px;font-size:9.5px">อีเมล หรือ เบอร์โทร</p><div class="input" style="padding:7px 9px"><i class="ti ti-at" style="color:#639922"></i> name@email.com หรือ 08xxxxxxxx</div></div>
+      <div><p class="sub" style="margin-bottom:3px;font-size:9.5px">รหัสผ่าน</p><div class="input" style="padding:7px 9px;display:flex;justify-content:space-between"><span><i class="ti ti-lock" style="color:#639922"></i> อย่างน้อย 6 ตัวอักษร</span><i class="ti ti-eye-off"></i></div></div>
+      <div><p class="sub" style="margin-bottom:3px;font-size:9.5px">ยืนยันรหัสผ่าน</p><div class="input" style="padding:7px 9px"><i class="ti ti-lock" style="color:#639922"></i> กรอกรหัสผ่านอีกครั้ง</div></div>
+      <div class="sbtn primary" style="margin-top:2px">สมัครสมาชิก</div>
+      <div style="display:flex;align-items:center;gap:8px;color:var(--text-muted);font-size:9px;margin:2px 0"><span style="flex:1;height:0.5px;background:var(--border)"></span>หรือดำเนินการต่อด้วย<span style="flex:1;height:0.5px;background:var(--border)"></span></div>
+      <div class="sbtn fb"><i class="ti ti-brand-facebook"></i> Facebook</div>
+      <div class="sbtn gg"><i class="ti ti-brand-google"></i> Google</div>
+      <div style="text-align:center;color:#0F5C2E;font-size:10px;font-weight:500;margin-top:4px"><i class="ti ti-shield-check"></i> เข้าสู่ระบบสำหรับเจ้าหน้าที่ / แอดมิน</div>
+    </div></div><div class="ph-cap"><b>1. สมัคร / เข้าสู่ระบบ</b>ฟอร์ม + Facebook · Google</div></div>
+
+  <div class="ph"><div class="ph-screen" style="height:auto;min-height:410px">
+    <div class="bar"><span>9:41</span><span><i class="ti ti-wifi"></i> <i class="ti ti-battery"></i></span></div>
+    <div class="body" style="gap:8px;padding:14px 13px">
+      <div class="logo" style="width:44px;height:44px;border-radius:13px;font-size:22px"><i class="ti ti-plant-2"></i></div>
+      <div style="text-align:center"><p class="h" style="font-size:17px">RiceSmart</p><p class="sub" style="font-size:9.5px">ผู้ช่วยชาวนาอัจฉริยะ · วินิจฉัยโรคข้าว · ศัตรูพืช</p></div>
+      <div style="display:flex;gap:4px;background:var(--surface-0);border-radius:10px;padding:3px">
+        <div style="flex:1;text-align:center;padding:6px;font-size:10.5px;color:var(--text-secondary)">สมัครสมาชิก</div>
+        <div style="flex:1;text-align:center;padding:6px;border-radius:7px;background:#fff;border:0.5px solid var(--border);font-size:10.5px;font-weight:500;color:#3B6D11">เข้าสู่ระบบ</div>
+      </div>
+      <div><p class="sub" style="margin-bottom:3px;font-size:9.5px">อีเมล หรือ เบอร์โทร</p><div class="input" style="padding:7px 9px"><i class="ti ti-at" style="color:#639922"></i> name@email.com หรือ 08xxxxxxxx</div></div>
+      <div><p class="sub" style="margin-bottom:3px;font-size:9.5px">รหัสผ่าน</p><div class="input" style="padding:7px 9px;display:flex;justify-content:space-between"><span><i class="ti ti-lock" style="color:#639922"></i> รหัสผ่าน</span><i class="ti ti-eye-off"></i></div></div>
+      <p class="sub" style="text-align:right;color:#3B6D11;font-weight:500;font-size:9.5px;margin:1px 0">ลืมรหัสผ่าน?</p>
+      <div class="sbtn primary">เข้าสู่ระบบ</div>
+      <div style="display:flex;align-items:center;gap:8px;color:var(--text-muted);font-size:9px;margin:2px 0"><span style="flex:1;height:0.5px;background:var(--border)"></span>หรือดำเนินการต่อด้วย<span style="flex:1;height:0.5px;background:var(--border)"></span></div>
+      <div class="sbtn fb"><i class="ti ti-brand-facebook"></i> Facebook</div>
+      <div class="sbtn gg"><i class="ti ti-brand-google"></i> Google</div>
+      <div style="text-align:center;color:#0F5C2E;font-size:10px;font-weight:500;margin-top:auto;padding-top:4px"><i class="ti ti-shield-check"></i> เข้าสู่ระบบสำหรับเจ้าหน้าที่ / แอดมิน</div>
+    </div></div><div class="ph-cap"><b>1b. โหมดเข้าสู่ระบบ</b>ลืมรหัสผ่าน + ทางเข้าแอดมิน</div></div>
+
+  <div class="ph"><div class="ph-screen">
+    <div class="appbar"><i class="ti ti-arrow-left"></i><span>ตั้งชื่อผู้ใช้งาน</span></div>
+    <div class="body" style="gap:14px;padding:18px 14px">
+      <div class="logo" style="background:#E1F5EE;color:#0F6E56"><i class="ti ti-user"></i></div>
+      <p class="sub" style="text-align:center">ตั้งชื่อที่จะแสดงในแอป<br>เปลี่ยนภายหลังได้</p>
+      <div><p class="sub" style="margin-bottom:5px">ชื่อผู้ใช้งาน</p><div class="input">ลุงสมชาย ชาวนา</div></div>
+      <div><p class="sub" style="margin-bottom:5px">จังหวัด (ไม่บังคับ)</p><div class="input"><i class="ti ti-map-pin" style="color:#639922"></i> ปทุมธานี</div></div>
+      <div class="sbtn primary" style="margin-top:auto"><i class="ti ti-check"></i> เริ่มใช้งาน</div>
+    </div></div><div class="ph-cap"><b>2. ตั้งชื่อผู้ใช้งาน</b>ชื่อแสดง + จังหวัด</div></div>
+
+  <div class="ph"><div class="ph-screen">
+    <div class="appbar"><i class="ti ti-arrow-left"></i><span>ลืมรหัสผ่าน</span></div>
+    <div class="body" style="gap:14px;padding:18px 14px">
+      <div class="logo" style="background:#EAF3DE;color:#3B6D11"><i class="ti ti-lock"></i></div>
+      <div style="text-align:center"><p class="h">รีเซ็ตรหัสผ่าน</p><p class="sub">กรอกอีเมลที่ใช้สมัคร ระบบจะส่งรหัส PIN<br>สำหรับยืนยันตัวตนไปยังอีเมลของคุณ</p></div>
+      <div><p class="sub" style="margin-bottom:5px">อีเมล</p><div class="input"><i class="ti ti-at" style="color:#639922"></i> name@email.com</div></div>
+      <div class="sbtn primary" style="margin-top:auto"><i class="ti ti-send"></i> ส่งรหัส PIN</div>
+    </div></div><div class="ph-cap"><b>2b. ลืมรหัสผ่าน — กรอกอีเมล</b>ส่ง PIN ไปยังอีเมล</div></div>
+
+  <div class="ph"><div class="ph-screen">
+    <div class="appbar"><i class="ti ti-arrow-left"></i><span>ลืมรหัสผ่าน</span></div>
+    <div class="body" style="gap:12px;padding:18px 14px">
+      <div class="logo" style="background:#E1F5EE;color:#0F6E56"><i class="ti ti-mail-check"></i></div>
+      <div style="text-align:center"><p class="h">กรอกรหัส PIN</p><p class="sub">เราได้ส่งรหัส PIN 6 หลักไปยัง<br>name@email.com</p></div>
+      <div style="background:#EAF3DE;border:0.5px solid var(--border);border-radius:9px;padding:8px 10px;display:flex;align-items:center;gap:7px;color:#27500A;font-size:10px"><i class="ti ti-info-circle"></i> เดโม: รหัส PIN ของคุณคือ 482917</div>
+      <div><p class="sub" style="margin-bottom:5px">รหัส PIN</p><div class="input"><i class="ti ti-password" style="color:#639922"></i> รหัส 6 หลัก</div></div>
+      <div class="sbtn primary"><i class="ti ti-check"></i> ยืนยันรหัส PIN</div>
+      <p class="sub" style="text-align:center;color:#639922;margin-top:auto">ส่งรหัส PIN อีกครั้ง</p>
+    </div></div><div class="ph-cap"><b>2c. กรอกรหัส PIN</b>ยืนยันตัวตน 6 หลัก</div></div>
+
+  <div class="ph"><div class="ph-screen">
+    <div class="appbar"><i class="ti ti-arrow-left"></i><span>ลืมรหัสผ่าน</span></div>
+    <div class="body" style="gap:11px;padding:18px 14px">
+      <div class="logo" style="background:#EAF3DE;color:#3B6D11"><i class="ti ti-lock-check"></i></div>
+      <div style="text-align:center"><p class="h">ตั้งรหัสผ่านใหม่</p><p class="sub">ยืนยันตัวตนสำเร็จ<br>กรุณาตั้งรหัสผ่านใหม่สำหรับบัญชีของคุณ</p></div>
+      <div><p class="sub" style="margin-bottom:5px">รหัสผ่านใหม่</p><div class="input" style="display:flex;justify-content:space-between"><span><i class="ti ti-lock" style="color:#639922"></i> อย่างน้อย 6 ตัวอักษร</span><i class="ti ti-eye-off"></i></div></div>
+      <div><p class="sub" style="margin-bottom:5px">ยืนยันรหัสผ่านใหม่</p><div class="input"><i class="ti ti-lock" style="color:#639922"></i> กรอกรหัสผ่านใหม่อีกครั้ง</div></div>
+      <div class="sbtn primary" style="margin-top:auto"><i class="ti ti-device-floppy"></i> บันทึกรหัสผ่านใหม่</div>
+    </div></div><div class="ph-cap"><b>2d. ตั้งรหัสผ่านใหม่</b>รหัสใหม่ + ยืนยัน</div></div>
+
+</div>
+
+<div class="sec"><i class="ti ti-device-mobile"></i>แอปฝั่งผู้ใช้ (ชาวนา) <span class="tag-old">ของเดิม</span></div>
+<div class="grid">
+
+  <div class="ph"><div class="ph-screen">
+    <div class="appbar"><i class="ti ti-plant-2"></i><span>สวัสดี ลุงสมชาย</span><i class="ti ti-bell" style="margin-left:auto"></i></div>
+    <div class="body" style="gap:10px">
+      <div class="wcard"><i class="ti ti-sun"></i><div><b>33°C · แดดจัด</b><br><small>ปทุมธานี · เหมาะกับการพ่นยา</small></div></div>
+      <div class="tg">
+        <div class="tile" style="background:#EAF3DE;color:#27500A"><i class="ti ti-virus"></i><b>ถามโรคข้าว</b><small>ถ่ายรูปวินิจฉัย</small></div>
+        <div class="tile" style="background:#FAEEDA;color:#854F0B"><i class="ti ti-bug"></i><b>ถามศัตรูพืช</b><small>ตรวจแมลง</small></div>
+        <div class="tile" style="background:#E1F5EE;color:#0F6E56"><i class="ti ti-message-chatbot"></i><b>ถามพัสดี</b><small>ผู้ช่วย AI</small></div>
+        <div class="tile" style="background:#E6F1FB;color:#0C447C"><i class="ti ti-chart-line"></i><b>ผลผลิต</b><small>คาดการณ์</small></div>
+      </div>
+    </div>
+    <div class="nav"><i class="ti ti-home on"></i><i class="ti ti-history"></i><i class="ti ti-cloud"></i><i class="ti ti-user"></i></div>
+  </div><div class="ph-cap"><b>3. หน้าหลัก</b>อากาศ + เมนูหลัก</div></div>
+
+  <div class="ph"><div class="ph-screen">
+    <div class="appbar" style="background:#27500A"><i class="ti ti-arrow-left"></i><span>ถามโรคข้าว</span></div>
+    <div class="body">
+      <div class="cam"><div class="frame"></div></div>
+      <p class="sub" style="text-align:center">เล็งใบข้าวให้อยู่ในกรอบ</p>
+      <div style="display:flex;gap:8px">
+        <div class="sbtn" style="flex:1;justify-content:center"><i class="ti ti-photo"></i> คลังภาพ</div>
+        <div class="sbtn primary" style="flex:1"><i class="ti ti-camera"></i> ถ่ายรูป</div>
+      </div>
+    </div></div><div class="ph-cap"><b>4. ถามโรคข้าว — ถ่ายรูป</b>กล้องวินิจฉัยโรค</div></div>
+
+  <div class="ph"><div class="ph-screen">
+    <div class="appbar" style="background:#27500A"><i class="ti ti-arrow-left"></i><span>ผลวินิจฉัย</span></div>
+    <div class="body">
+      <div style="height:84px;border-radius:12px;background:#EAF3DE;display:flex;align-items:center;justify-content:center;color:#3B6D11;font-size:28px"><i class="ti ti-leaf"></i></div>
+      <div class="rescard">
+        <span class="pill" style="background:#FCEBEB;color:#A32D2D">● รุนแรง · มั่นใจ 92%</span>
+        <b style="font-size:13px">โรคไหม้ข้าว</b><small style="color:var(--text-secondary);font-size:10px">Rice Blast</small>
+        <p class="sub" style="margin-top:3px"><i class="ti ti-bulb" style="color:#639922"></i> พ่นสารไตรไซคลาโซล หยุดให้น้ำขัง</p>
+      </div>
+      <div style="display:flex;gap:8px">
+        <div class="sbtn" style="flex:1;justify-content:center"><i class="ti ti-refresh"></i> ถ่ายใหม่</div>
+        <div class="sbtn primary" style="flex:1"><i class="ti ti-message"></i> ถามพัสดี</div>
+      </div>
+    </div></div><div class="ph-cap"><b>4b. ผลวินิจฉัย</b>โรค + ความรุนแรง + คำแนะนำ</div></div>
+
+  <div class="ph"><div class="ph-screen">
+    <div class="appbar" style="background:#854F0B"><i class="ti ti-arrow-left"></i><span>ถามศัตรูพืช</span></div>
+    <div class="body">
+      <div style="height:80px;border-radius:12px;background:#FAEEDA;display:flex;align-items:center;justify-content:center;color:#854F0B;font-size:28px"><i class="ti ti-bug"></i></div>
+      <div class="rescard">
+        <span class="pill" style="background:#FAEEDA;color:#854F0B">● เฝ้าระวัง · มั่นใจ 88%</span>
+        <b style="font-size:13px">เพลี้ยกระโดดสีน้ำตาล</b><small style="color:var(--text-secondary);font-size:10px">Brown planthopper</small>
+        <p class="sub" style="margin-top:3px"><i class="ti ti-bulb" style="color:#BA7517"></i> สำรวจโคนกอ ใช้กับดักแสง</p>
+      </div>
+      <div class="sbtn primary"><i class="ti ti-camera"></i> ตรวจอีกครั้ง</div>
+    </div></div><div class="ph-cap"><b>5. ถามศัตรูพืช</b>ตรวจแมลง + วิธีจัดการ</div></div>
+
+  <div class="ph"><div class="ph-screen">
+    <div class="appbar" style="background:#0F6E56"><i class="ti ti-arrow-left"></i><span>ถามพัสดี</span><i class="ti ti-microphone" style="margin-left:auto"></i></div>
+    <div class="body" style="gap:8px">
+      <div class="bubble bot">สวัสดีครับ ผมพัสดี ถามเรื่องนาข้าวได้เลยครับ</div>
+      <div class="bubble me">ข้าวใบเหลืองเป็นเพราะอะไร</div>
+      <div class="bubble bot">อาจขาดไนโตรเจน หรือน้ำขังนานครับ ลองถ่ายรูปใบมาดูได้นะ</div>
+      <div class="bubble me">โรคไหม้ข้าวพ่นยาอะไรดี</div>
+      <div style="margin-top:auto;display:flex;gap:6px;align-items:center">
+        <div class="input" style="flex:1;padding:7px 10px">พิมพ์ข้อความ…</div>
+        <div style="width:30px;height:30px;border-radius:50%;background:#639922;color:#fff;display:flex;align-items:center;justify-content:center"><i class="ti ti-send"></i></div>
+      </div>
+    </div></div><div class="ph-cap"><b>6. ถามพัสดี</b>แชต AI ผู้ช่วยชาวนา</div></div>
+
+  <div class="ph"><div class="ph-screen" style="height:auto;min-height:410px">
+    <div class="appbar" style="background:#3B6D11"><i class="ti ti-arrow-left"></i><span>ประมาณการผลผลิต</span></div>
+    <div class="body" style="gap:11px">
+      <div style="background:#EAF3DE;border:0.5px solid var(--border);border-radius:12px;padding:12px">
+        <div style="color:#0F6E56;font-size:11px;font-weight:500">ระยะตั้งท้อง–ออกรวง</div>
+        <div style="font-size:28px;font-weight:600;color:var(--text-primary);margin:3px 0">0.82 <span style="font-size:14px;font-weight:500">ตัน/ไร่</span></div>
+        <div class="sub" style="font-size:10px">รวม 8.20 ตัน สำหรับพื้นที่ 10.0 ไร่</div>
+        <div style="height:8px;border-radius:5px;background:var(--surface-0);margin:10px 0 4px;overflow:hidden"><div style="width:78%;height:100%;background:#639922"></div></div>
+        <div class="sub" style="font-size:9.5px">ความเชื่อมั่นของโมเดล 78%</div>
+      </div>
+      <div style="background:var(--surface-2);border:0.5px solid var(--border);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px">
+        <div style="font-size:12px;font-weight:500;color:var(--text-primary)">ปัจจัยที่ส่งผล</div>
+        <div style="display:flex;align-items:center;gap:8px;font-size:10px"><span style="width:96px;color:var(--text-secondary)">ความร้อนสะสม (GDD)</span><span style="flex:1;height:7px;border-radius:5px;background:var(--surface-0);overflow:hidden"><span style="display:block;width:85%;height:100%;background:#3E8E5A"></span></span><span style="color:var(--text-secondary)">85%</span></div>
+        <div style="display:flex;align-items:center;gap:8px;font-size:10px"><span style="width:96px;color:var(--text-secondary)">ปลอดจากโรค</span><span style="flex:1;height:7px;border-radius:5px;background:var(--surface-0);overflow:hidden"><span style="display:block;width:100%;height:100%;background:#3E8E5A"></span></span><span style="color:var(--text-secondary)">100%</span></div>
+        <div style="display:flex;align-items:center;gap:8px;font-size:10px"><span style="width:96px;color:var(--text-secondary)">ปลอดจากศัตรูพืช</span><span style="flex:1;height:7px;border-radius:5px;background:var(--surface-0);overflow:hidden"><span style="display:block;width:100%;height:100%;background:#3E8E5A"></span></span><span style="color:var(--text-secondary)">100%</span></div>
+        <div style="display:flex;align-items:center;gap:8px;font-size:10px"><span style="width:96px;color:var(--text-secondary)">ปริมาณฝน</span><span style="flex:1;height:7px;border-radius:5px;background:var(--surface-0);overflow:hidden"><span style="display:block;width:70%;height:100%;background:#BA7517"></span></span><span style="color:var(--text-secondary)">70%</span></div>
+      </div>
+    </div></div><div class="ph-cap"><b>6b. ประมาณการผลผลิต</b>ตัน/ไร่ + ปัจจัยที่ส่งผล</div></div>
+
+  <div class="ph"><div class="ph-screen" style="height:auto;min-height:410px">
+    <div class="appbar" style="background:#3B6D11"><i class="ti ti-arrow-left"></i><span>ประมาณการผลผลิต</span></div>
+    <div class="body" style="gap:11px">
+      <div style="background:var(--surface-2);border:0.5px solid var(--border);border-radius:12px;padding:12px">
+        <div style="font-size:12px;font-weight:500;color:var(--text-primary);margin-bottom:8px">แนวโน้มผลผลิตที่คาดการณ์ (6 สัปดาห์ข้างหน้า)</div>
+        <svg viewBox="0 0 250 130" style="width:100%;height:120px">
+          <line x1="26" y1="10" x2="26" y2="106" stroke="rgba(20,20,15,.12)"/>
+          <line x1="26" y1="106" x2="242" y2="106" stroke="rgba(20,20,15,.12)"/>
+          <text x="20" y="30" font-size="9" fill="#8c8d83" text-anchor="end">1.2</text>
+          <text x="20" y="70" font-size="9" fill="#8c8d83" text-anchor="end">0.8</text>
+          <text x="20" y="108" font-size="9" fill="#8c8d83" text-anchor="end">0.0</text>
+          <polygon points="30,78 72,70 114,60 156,48 198,40 238,34 238,106 30,106" fill="#EAF3DE"/>
+          <polyline points="30,78 72,70 114,60 156,48 198,40 238,34" fill="none" stroke="#639922" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          <g fill="#639922"><circle cx="30" cy="78" r="3.5"/><circle cx="72" cy="70" r="3.5"/><circle cx="114" cy="60" r="3.5"/><circle cx="156" cy="48" r="3.5"/><circle cx="198" cy="40" r="3.5"/><circle cx="238" cy="34" r="3.5"/></g>
+          <g font-size="8.5" fill="#8c8d83" text-anchor="middle"><text x="30" y="120">+0w</text><text x="72" y="120">+1w</text><text x="114" y="120">+2w</text><text x="156" y="120">+3w</text><text x="198" y="120">+4w</text><text x="238" y="120">+5w</text></g>
+        </svg>
+      </div>
+      <div style="background:var(--surface-2);border:0.5px solid var(--border);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:9px">
+        <div style="font-size:12px;font-weight:500;color:var(--text-primary)">ปรับข้อมูลแปลงนา</div>
+        <div><div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text-secondary)"><span>อายุหลังปักดำ (วัน)</span><span style="color:var(--text-muted)">60</span></div><div style="position:relative;height:4px;border-radius:3px;background:var(--surface-0);margin:8px 0"><div style="width:46%;height:100%;background:#639922;border-radius:3px"></div><div style="position:absolute;left:46%;top:50%;width:13px;height:13px;border-radius:50%;background:#639922;transform:translate(-50%,-50%)"></div></div></div>
+        <div><div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text-secondary)"><span>GDD สะสม (°C·day)</span><span style="color:var(--text-muted)">1500</span></div><div style="position:relative;height:4px;border-radius:3px;background:var(--surface-0);margin:8px 0"><div style="width:43%;height:100%;background:#639922;border-radius:3px"></div><div style="position:absolute;left:43%;top:50%;width:13px;height:13px;border-radius:50%;background:#639922;transform:translate(-50%,-50%)"></div></div></div>
+        <div><div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text-secondary)"><span>ปริมาณฝนสะสม (มม.)</span><span style="color:var(--text-muted)">800</span></div><div style="position:relative;height:4px;border-radius:3px;background:var(--surface-0);margin:8px 0"><div style="width:27%;height:100%;background:#639922;border-radius:3px"></div><div style="position:absolute;left:27%;top:50%;width:13px;height:13px;border-radius:50%;background:#639922;transform:translate(-50%,-50%)"></div></div></div>
+        <div><div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text-secondary)"><span>จำนวนครั้งที่พบโรค</span><span style="color:var(--text-muted)">0</span></div><div style="position:relative;height:4px;border-radius:3px;background:var(--surface-0);margin:8px 0"><div style="width:0%;height:100%;background:#639922;border-radius:3px"></div><div style="position:absolute;left:0%;top:50%;width:13px;height:13px;border-radius:50%;background:#639922;transform:translate(-50%,-50%)"></div></div></div>
+      </div>
+      <div class="sub" style="font-size:9px">โมเดล regression baseline อ้างอิงค่าจากงานวิจัยข้าวไทย · ยังไม่ fine-tune บนข้อมูลแปลงจริง — ใช้เป็นแนวทางเท่านั้น</div>
+    </div></div><div class="ph-cap"><b>6c. ปรับข้อมูลแปลงนา</b>กราฟแนวโน้ม + สไลเดอร์</div></div>
+
+</div>
+
+<div class="sec"><i class="ti ti-cloud"></i>ชุมชน + พยากรณ์อากาศ (ฝั่งผู้ใช้) <span class="tag-new">ใหม่</span></div>
+<div class="grid">
+
+  <div class="ph"><div class="ph-screen" style="height:auto;min-height:410px">
+    <div class="bar"><span>9:41</span><span><i class="ti ti-wifi"></i> <i class="ti ti-battery"></i></span></div>
+    <div class="appbar"><i class="ti ti-arrow-left"></i><span>พยากรณ์อากาศ</span><i class="ti ti-map-pin" style="margin-left:auto"></i></div>
+    <div class="body">
+      <div class="wcard" style="flex-direction:column;align-items:stretch">
+        <div style="display:flex;align-items:center;gap:10px">
+          <i class="ti ti-sun"></i>
+          <div><b>33°C</b><br><small>แดดจัด · ปทุมธานี</small></div>
+          <div style="margin-left:auto;text-align:right;font-size:9px;line-height:1.5"><div>รู้สึกเหมือน 36°</div><div>สูง 34° / ต่ำ 26°</div></div>
+        </div>
+        <div style="display:flex;gap:6px;margin-top:9px">
+          <div style="flex:1;background:#fff;border-radius:8px;padding:5px;text-align:center"><i class="ti ti-droplet" style="font-size:14px"></i><div style="font-size:11px;font-weight:500">62%</div><div style="font-size:8px;opacity:.75">ความชื้น</div></div>
+          <div style="flex:1;background:#fff;border-radius:8px;padding:5px;text-align:center"><i class="ti ti-wind" style="font-size:14px"></i><div style="font-size:11px;font-weight:500">8 กม/ชม</div><div style="font-size:8px;opacity:.75">ลม</div></div>
+          <div style="flex:1;background:#fff;border-radius:8px;padding:5px;text-align:center"><i class="ti ti-umbrella" style="font-size:14px"></i><div style="font-size:11px;font-weight:500">20%</div><div style="font-size:8px;opacity:.75">โอกาสฝน</div></div>
+        </div>
+      </div>
+      <div style="background:#EAF3DE;border-radius:10px;padding:8px 10px;display:flex;align-items:center;gap:8px;color:#27500A"><i class="ti ti-bulb" style="font-size:17px"></i><div style="font-size:10px;line-height:1.4"><b style="font-weight:500">เหมาะกับการพ่นยา</b><br>ฝนน้อย ลมเบา แดดไม่แรงช่วงเช้า</div></div>
+      <div style="font-size:10px;font-weight:500;color:var(--text-secondary);margin-top:1px">พยากรณ์ 7 วัน</div>
+      <div style="display:flex;flex-direction:column">
+        <div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:0.5px solid var(--border);font-size:10.5px"><span style="width:34px">วันนี้</span><i class="ti ti-sun" style="font-size:16px;color:#BA7517"></i><span style="color:#378ADD;font-size:9px;width:26px">20%</span><span style="margin-left:auto;color:var(--text-muted)">26°</span><span style="width:24px;text-align:right;font-weight:500">34°</span></div>
+        <div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:0.5px solid var(--border);font-size:10.5px"><span style="width:34px">พฤ.</span><i class="ti ti-cloud" style="font-size:16px;color:#888780"></i><span style="color:#378ADD;font-size:9px;width:26px">40%</span><span style="margin-left:auto;color:var(--text-muted)">25°</span><span style="width:24px;text-align:right;font-weight:500">32°</span></div>
+        <div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:0.5px solid var(--border);font-size:10.5px"><span style="width:34px">ศ.</span><i class="ti ti-cloud-rain" style="font-size:16px;color:#378ADD"></i><span style="color:#378ADD;font-size:9px;width:26px">80%</span><span style="margin-left:auto;color:var(--text-muted)">24°</span><span style="width:24px;text-align:right;font-weight:500">30°</span></div>
+        <div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:0.5px solid var(--border);font-size:10.5px"><span style="width:34px">ส.</span><i class="ti ti-cloud-storm" style="font-size:16px;color:#185FA5"></i><span style="color:#378ADD;font-size:9px;width:26px">90%</span><span style="margin-left:auto;color:var(--text-muted)">24°</span><span style="width:24px;text-align:right;font-weight:500">29°</span></div>
+        <div style="display:flex;align-items:center;gap:8px;padding:5px 0;font-size:10.5px"><span style="width:34px">อา.</span><i class="ti ti-cloud" style="font-size:16px;color:#888780"></i><span style="color:#378ADD;font-size:9px;width:26px">35%</span><span style="margin-left:auto;color:var(--text-muted)">25°</span><span style="width:24px;text-align:right;font-weight:500">33°</span></div>
+      </div>
+    </div>
+    <div class="nav"><i class="ti ti-home"></i><i class="ti ti-history"></i><i class="ti ti-cloud on"></i><i class="ti ti-users"></i><i class="ti ti-user"></i></div>
+  </div><div class="ph-cap"><b>14. พยากรณ์อากาศ 7 วัน</b>อากาศเต็มหน้า + คำแนะนำทำนา</div></div>
+
+  <div class="ph"><div class="ph-screen" style="position:relative">
+    <div class="appbar"><i class="ti ti-users"></i><span>ชุมชนชาวนา</span><i class="ti ti-search" style="margin-left:auto"></i></div>
+    <div class="body" style="gap:8px">
+      <div class="lblrow" style="gap:6px">
+        <span class="chip sel">ทั้งหมด</span><span class="chip">โรคข้าว</span><span class="chip">ศัตรูพืช</span><span class="chip">ราคา</span>
+      </div>
+      <div class="rescard" style="gap:0">
+        <div style="display:flex;align-items:center;gap:8px">
+          <div class="av">สม</div>
+          <div style="line-height:1.3"><div style="font-size:11px;font-weight:500">ลุงสมชาย</div><div style="font-size:8.5px;color:var(--text-muted)">ปทุมธานี · 2 ชม.</div></div>
+          <span class="badge" style="background:#FCEBEB;color:#A32D2D">โรคข้าว</span>
+        </div>
+        <p class="sub" style="color:var(--text-primary);margin:7px 0 6px;font-size:10.5px">ใบข้าวเป็นจุดแบบนี้ใช่โรคไหม้ไหมครับ พ่นยาอะไรดี?</p>
+        <div style="height:64px;border-radius:9px;background:#EAF3DE;display:flex;align-items:center;justify-content:center;color:#3B6D11;font-size:24px"><i class="ti ti-photo"></i></div>
+        <div style="display:flex;gap:16px;margin-top:7px;color:var(--text-secondary);font-size:10px"><span><i class="ti ti-heart" style="font-size:14px;vertical-align:-2px"></i> 12</span><span><i class="ti ti-message-circle" style="font-size:14px;vertical-align:-2px"></i> 5</span><span style="margin-left:auto"><i class="ti ti-share-3" style="font-size:14px;vertical-align:-2px"></i></span></div>
+      </div>
+      <div class="rescard" style="gap:0">
+        <div style="display:flex;align-items:center;gap:8px">
+          <div class="av" style="background:#FAEEDA;color:#854F0B">นก</div>
+          <div style="line-height:1.3"><div style="font-size:11px;font-weight:500">ป้านก</div><div style="font-size:8.5px;color:var(--text-muted)">อยุธยา · 5 ชม.</div></div>
+          <span class="badge" style="background:#EAF3DE;color:#27500A">ราคา</span>
+        </div>
+        <p class="sub" style="color:var(--text-primary);margin:7px 0 0;font-size:10.5px">ข้าวเปลือกโรงสีแถวบ้านรับ 9,800/ตัน ใครได้ราคาดีกว่านี้บ้างคะ</p>
+        <div style="display:flex;gap:16px;margin-top:8px;color:var(--text-secondary);font-size:10px"><span><i class="ti ti-heart" style="font-size:14px;vertical-align:-2px"></i> 34</span><span><i class="ti ti-message-circle" style="font-size:14px;vertical-align:-2px"></i> 18</span><span style="margin-left:auto"><i class="ti ti-share-3" style="font-size:14px;vertical-align:-2px"></i></span></div>
+      </div>
+    </div>
+    <div style="position:absolute;right:12px;bottom:40px;background:#639922;color:#fff;font-size:10.5px;font-weight:500;padding:8px 12px;border-radius:22px;display:flex;align-items:center;gap:5px"><i class="ti ti-plus" style="font-size:14px"></i> โพสต์</div>
+    <div class="nav"><i class="ti ti-home"></i><i class="ti ti-history"></i><i class="ti ti-cloud"></i><i class="ti ti-users on"></i><i class="ti ti-user"></i></div>
+  </div><div class="ph-cap"><b>15. ชุมชนชาวนา</b>ฟีดโพสต์ · ถาม-ตอบ · แชร์รูป</div></div>
+
+  <div class="ph"><div class="ph-screen" style="height:auto;min-height:410px">
+    <div class="appbar"><i class="ti ti-arrow-left"></i><span>โปรไฟล์ของฉัน</span><i class="ti ti-settings" style="margin-left:auto"></i></div>
+    <div class="body" style="gap:10px">
+
+      <div style="border:0.5px solid var(--border);border-radius:12px;padding:11px">
+        <div style="display:flex;gap:11px;align-items:center">
+          <div style="position:relative;flex-shrink:0">
+            <div style="width:52px;height:52px;border-radius:50%;background:#EAF3DE;color:#3B6D11;display:flex;align-items:center;justify-content:center;font-size:26px"><i class="ti ti-user"></i></div>
+            <div style="position:absolute;right:-2px;bottom:-2px;width:17px;height:17px;border-radius:50%;background:#639922;color:#fff;display:flex;align-items:center;justify-content:center;font-size:9px;border:1.5px solid #fff"><i class="ti ti-pencil"></i></div>
+          </div>
+          <div style="min-width:0">
+            <div style="display:flex;align-items:center;gap:4px;font-size:15px;font-weight:500;color:var(--text-primary)">ชาวนา <i class="ti ti-circle-check-filled" style="color:#639922;font-size:14px"></i></div>
+            <div style="font-size:10px;color:var(--text-secondary)">เกษตรกร</div>
+            <div style="font-size:9.5px;color:var(--text-muted);margin-top:3px"><i class="ti ti-map-pin" style="font-size:11px"></i> อ.เมืองขอนแก่น จ.ขอนแก่น</div>
+            <div style="font-size:9px;color:var(--text-muted)">สมาชิกตั้งแต่ 15 พ.ค. 2567</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <div style="flex:1;background:#EAF3DE;border-radius:10px;padding:8px;display:flex;align-items:center;gap:7px;color:#27500A"><i class="ti ti-plant-2" style="font-size:18px"></i><div><div style="font-size:8.5px;opacity:.85">พื้นที่เพาะปลูก (ไร่)</div><b style="font-size:14px;font-weight:500">12.50</b></div></div>
+          <div style="flex:1;background:#EAF3DE;border-radius:10px;padding:8px;display:flex;align-items:center;gap:7px;color:#27500A"><i class="ti ti-map-2" style="font-size:18px"></i><div><div style="font-size:8.5px;opacity:.85">แปลงนา</div><b style="font-size:14px;font-weight:500">3 แปลง</b></div></div>
+        </div>
+      </div>
+
+      <div style="font-size:10.5px;font-weight:500;color:var(--text-secondary)">ข้อมูลการติดต่อ</div>
+      <div style="border:0.5px solid var(--border);border-radius:12px;padding:2px 11px">
+        <div class="row"><span class="thumb" style="width:26px;height:26px;font-size:13px"><i class="ti ti-phone"></i></span><span style="color:var(--text-secondary)">เบอร์โทรศัพท์</span><span style="margin-left:auto;color:var(--text-primary)">08X-XXX-XXXX</span><i class="ti ti-chevron-right" style="color:var(--text-muted)"></i></div>
+        <div class="row"><span class="thumb" style="width:26px;height:26px;font-size:13px"><i class="ti ti-mail"></i></span><span style="color:var(--text-secondary)">อีเมล</span><span style="margin-left:auto;color:var(--text-primary);font-size:10px">chawna@example.com</span><i class="ti ti-chevron-right" style="color:var(--text-muted)"></i></div>
+        <div class="row" style="border-bottom:none"><span class="thumb" style="width:26px;height:26px;font-size:13px"><i class="ti ti-map-pin"></i></span><span style="color:var(--text-secondary)">ที่อยู่</span><span style="margin-left:auto;color:var(--text-primary);font-size:9.5px;text-align:right">123 หมู่ 4 ต.ในเมือง<br>อ.เมืองขอนแก่น</span><i class="ti ti-chevron-right" style="color:var(--text-muted)"></i></div>
+      </div>
+
+      <div style="font-size:10.5px;font-weight:500;color:var(--text-secondary)">การตั้งค่า</div>
+      <div style="border:0.5px solid var(--border);border-radius:12px;padding:2px 11px">
+        <div class="row"><span class="thumb" style="width:26px;height:26px;font-size:13px"><i class="ti ti-world"></i></span><span style="color:var(--text-secondary)">ภาษา</span><span style="margin-left:auto;color:var(--text-primary)">ไทย</span><i class="ti ti-chevron-right" style="color:var(--text-muted)"></i></div>
+        <div class="row"><span class="thumb" style="width:26px;height:26px;font-size:13px"><i class="ti ti-bell"></i></span><span style="color:var(--text-secondary)">การแจ้งเตือน</span><span style="margin-left:auto;color:var(--text-primary)">เปิด</span><i class="ti ti-chevron-right" style="color:var(--text-muted)"></i></div>
+        <div class="row" style="border-bottom:none"><span class="thumb" style="width:26px;height:26px;font-size:13px"><i class="ti ti-lock"></i></span><span style="color:var(--text-secondary)">ความเป็นส่วนตัว</span><i class="ti ti-chevron-right" style="margin-left:auto;color:var(--text-muted)"></i></div>
+      </div>
+
+      <div style="font-size:10.5px;font-weight:500;color:var(--text-secondary)">สรุปกิจกรรม</div>
+      <div style="background:#EAF3DE;border-radius:12px;padding:11px 6px;display:flex;color:#27500A;text-align:center">
+        <div style="flex:1"><i class="ti ti-file-text" style="font-size:16px"></i><div style="font-size:14px;font-weight:500">24</div><div style="font-size:8px;opacity:.8">คำแนะนำ</div></div>
+        <div style="flex:1"><i class="ti ti-message-circle" style="font-size:16px"></i><div style="font-size:14px;font-weight:500">8</div><div style="font-size:8px;opacity:.8">สอบถาม</div></div>
+        <div style="flex:1"><i class="ti ti-bookmark" style="font-size:16px"></i><div style="font-size:14px;font-weight:500">5</div><div style="font-size:8px;opacity:.8">บันทึก</div></div>
+        <div style="flex:1"><i class="ti ti-thumb-up" style="font-size:16px"></i><div style="font-size:14px;font-weight:500">12</div><div style="font-size:8px;opacity:.8">ถูกใจ</div></div>
+      </div>
+
+      <div class="sbtn" style="justify-content:center;color:#A32D2D;border-color:#F09595;margin-top:2px"><i class="ti ti-logout"></i> ออกจากระบบ</div>
+    </div>
+    <div class="nav"><i class="ti ti-home"></i><i class="ti ti-history"></i><i class="ti ti-cloud"></i><i class="ti ti-users"></i><i class="ti ti-user on"></i></div>
+  </div><div class="ph-cap"><b>16. โปรไฟล์ของฉัน</b>ข้อมูล + ตั้งค่า + สรุปกิจกรรม</div></div>
+
+</div>
+
+<div class="sec"><i class="ti ti-shield-check"></i>แอปฝั่งแอดมิน (ควบคุมคุณภาพ + ติดป้ายข้อมูล) <span class="tag-new">ใหม่</span></div>
+<div class="grid">
+
+  <div class="ph"><div class="ph-screen">
+    <div class="appbar" style="background:#0F5C2E"><i class="ti ti-shield-check"></i><span>แอดมิน</span><i class="ti ti-user-cog" style="margin-left:auto"></i></div>
+    <div class="body" style="gap:9px">
+      <div class="tg">
+        <div class="metric"><small>รอตรวจสอบ</small><b style="color:#BA7517">42</b></div>
+        <div class="metric"><small>ติดป้ายวันนี้</small><b style="color:#639922">128</b></div>
+        <div class="metric"><small>ผู้ใช้ทั้งหมด</small><b>1,204</b></div>
+        <div class="metric"><small>ความแม่นโมเดล</small><b style="color:#0F6E56">94%</b></div>
+      </div>
+      <p class="sub" style="margin-top:2px;font-weight:500;color:var(--text-primary)">เมนูจัดการ</p>
+      <div class="row"><i class="ti ti-inbox" style="color:#BA7517;font-size:17px"></i> คิวรอตรวจสอบ<span class="badge" style="background:#FAEEDA;color:#854F0B">42</span></div>
+      <div class="row"><i class="ti ti-tag" style="color:#639922;font-size:17px"></i> ติดป้ายข้อมูล<i class="ti ti-chevron-right badge" style="color:var(--text-muted)"></i></div>
+      <div class="row"><i class="ti ti-map-2" style="color:#A32D2D;font-size:17px"></i> แผนที่เฝ้าระวัง<span class="badge" style="background:#FCEBEB;color:#A32D2D">1 ระบาด</span></div>
+      <div class="row" style="border:none"><i class="ti ti-users" style="color:#0C447C;font-size:17px"></i> จัดการผู้ใช้<i class="ti ti-chevron-right badge" style="color:var(--text-muted)"></i></div>
+    </div>
+    <div class="nav"><i class="ti ti-layout-dashboard on"></i><i class="ti ti-inbox"></i><i class="ti ti-tag"></i><i class="ti ti-map-2"></i><i class="ti ti-users"></i></div>
+  </div><div class="ph-cap"><b>7. แดชบอร์ดแอดมิน</b>สถิติ + เมนูจัดการ</div></div>
+
+  <div class="ph"><div class="ph-screen">
+    <div class="appbar" style="background:#0F5C2E"><i class="ti ti-inbox"></i><span>คิวรอตรวจสอบ</span></div>
+    <div class="body" style="gap:0">
+      <p class="sub" style="margin:0 0 6px">ภาพจากผู้ใช้ที่ AI ไม่มั่นใจ</p>
+      <div class="row"><div class="thumb"><i class="ti ti-leaf"></i></div><div><div style="font-weight:500">โรคไหม้ข้าว?</div><small style="color:var(--text-muted);font-size:9.5px">มั่นใจ 61%</small></div><span class="tag badge">รอตรวจ</span></div>
+      <div class="row"><div class="thumb" style="background:#FAEEDA;color:#854F0B"><i class="ti ti-bug"></i></div><div><div style="font-weight:500">เพลี้ยกระโดด?</div><small style="color:var(--text-muted);font-size:9.5px">มั่นใจ 58%</small></div><span class="tag badge">รอตรวจ</span></div>
+      <div class="row"><div class="thumb"><i class="ti ti-leaf"></i></div><div><div style="font-weight:500">ใบจุดสีน้ำตาล?</div><small style="color:var(--text-muted);font-size:9.5px">มั่นใจ 64%</small></div><span class="tag badge">รอตรวจ</span></div>
+      <div class="row" style="border:none"><div class="thumb" style="background:#E1F5EE;color:#0F6E56"><i class="ti ti-photo"></i></div><div><div style="font-weight:500">ไม่ชัดเจน</div><small style="color:var(--text-muted);font-size:9.5px">มั่นใจ 40%</small></div><span class="tag badge">รอตรวจ</span></div>
+      <div class="sbtn primary" style="margin-top:auto"><i class="ti ti-arrow-right"></i> เริ่มตรวจสอบ</div>
+    </div></div><div class="ph-cap"><b>8. คิวรอตรวจสอบ</b>ภาพที่ AI ไม่มั่นใจ</div></div>
+
+  <div class="ph"><div class="ph-screen">
+    <div class="appbar" style="background:#0F5C2E"><i class="ti ti-arrow-left"></i><span>ติดป้ายข้อมูล</span><span style="margin-left:auto;font-size:10px">3/42</span></div>
+    <div class="body" style="gap:10px">
+      <div style="height:96px;border-radius:12px;background:#173404;display:flex;align-items:center;justify-content:center;color:#C0DD97;font-size:30px"><i class="ti ti-leaf"></i></div>
+      <p class="sub" style="margin:0">AI ทาย: <span style="color:#A32D2D;font-weight:500">โรคไหม้ข้าว (61%)</span></p>
+      <p class="sub" style="margin:0;font-weight:500;color:var(--text-primary)">ป้ายที่ถูกต้อง</p>
+      <div class="lblrow">
+        <span class="chip sel">โรคไหม้ข้าว</span><span class="chip">ใบจุดสีน้ำตาล</span><span class="chip">ขอบใบแห้ง</span><span class="chip">ปกติ</span>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:auto">
+        <div class="sbtn" style="flex:1;justify-content:center"><i class="ti ti-x"></i> ข้าม</div>
+        <div class="sbtn primary" style="flex:1"><i class="ti ti-check"></i> ยืนยัน</div>
+      </div>
+    </div></div><div class="ph-cap"><b>9. ติดป้ายข้อมูล</b>Active Learning loop</div></div>
+
+  <div class="ph"><div class="ph-screen">
+    <div class="appbar" style="background:#0F5C2E"><i class="ti ti-users"></i><span>จัดการผู้ใช้</span><i class="ti ti-search" style="margin-left:auto"></i></div>
+    <div class="body" style="gap:0">
+      <div class="row"><div class="av">สม</div><div><div style="font-weight:500">ลุงสมชาย</div><small style="color:var(--text-muted);font-size:9.5px">ปทุมธานี</small></div><span class="badge" style="background:#EAF3DE;color:#27500A">ผู้ใช้</span></div>
+      <div class="row"><div class="av">มา</div><div><div style="font-weight:500">ป้ามาลี</div><small style="color:var(--text-muted);font-size:9.5px">สุพรรณบุรี</small></div><span class="badge" style="background:#EAF3DE;color:#27500A">ผู้ใช้</span></div>
+      <div class="row"><div class="av" style="background:#E6F1FB;color:#0C447C">วิ</div><div><div style="font-weight:500">วิทยา (จนท.)</div><small style="color:var(--text-muted);font-size:9.5px">ติดป้าย 320 รูป</small></div><span class="badge" style="background:#E6F1FB;color:#0C447C">แอดมิน</span></div>
+      <div class="row" style="border:none"><div class="av" style="background:#FCEBEB;color:#A32D2D">นก</div><div><div style="font-weight:500">นกน้อย</div><small style="color:var(--text-muted);font-size:9.5px">ถูกระงับ</small></div><span class="badge" style="background:#FCEBEB;color:#A32D2D">ระงับ</span></div>
+      <div class="sbtn" style="margin-top:auto;justify-content:center"><i class="ti ti-user-plus"></i> เพิ่มแอดมิน</div>
+    </div></div><div class="ph-cap"><b>10. จัดการผู้ใช้</b>สิทธิ์ + บทบาท</div></div>
+
+</div>
+
+<div class="sec"><i class="ti ti-alert-triangle"></i>ระบบเตือนโรคระบาด (อัตโนมัติจากข้อมูล AI) <span class="tag-new">ใหม่</span></div>
+<div class="rule"><b>เงื่อนไข:</b> รวมจุดที่ AI ยืนยันว่าเป็นโรคเดียวกัน → ถ้า <b>≥ 10 จุด ในรัศมี 5 กม.</b> = <b style="color:#A32D2D">กำลังระบาด</b> → แอดมินยืนยันแล้วกระจายเตือนผู้ใช้ในพื้นที่</div>
+<div class="grid">
+
+  <div class="ph"><div class="ph-screen">
+    <div class="appbar" style="background:#0F5C2E"><i class="ti ti-map-2"></i><span>แผนที่เฝ้าระวัง</span><i class="ti ti-filter" style="margin-left:auto"></i></div>
+    <div class="body" style="gap:8px">
+      <div class="map">
+        <div class="road" style="left:0;right:0;top:54%;height:6px"></div>
+        <div class="road" style="top:0;bottom:0;left:40%;width:6px"></div>
+        <div class="radius" style="width:118px;height:118px;left:24px;top:30px"></div>
+        <div class="maptag" style="left:36px;top:8px"><i class="ti ti-virus"></i> 14 จุด</div>
+        <div class="pin red" style="left:60px;top:62px"></div><div class="pin red" style="left:84px;top:54px"></div>
+        <div class="pin red" style="left:50px;top:90px"></div><div class="pin red" style="left:96px;top:84px"></div>
+        <div class="pin red" style="left:72px;top:104px"></div><div class="pin red" style="left:40px;top:120px"></div>
+        <div class="pin red" style="left:110px;top:112px"></div>
+        <div class="pin amber" style="left:160px;top:150px"></div><div class="pin amber" style="left:178px;top:172px"></div>
+      </div>
+      <div class="legend"><span><span class="dot" style="background:#A32D2D"></span>กำลังระบาด</span><span><span class="dot" style="background:#BA7517"></span>เฝ้าระวัง</span></div>
+      <div class="alert" style="padding:8px 10px"><div class="top"><i class="ti ti-alert-triangle"></i> โรคไหม้ข้าว · ปทุมธานี</div><p class="sub" style="margin:0">14 จุด ใน 5 กม. · เกินเกณฑ์ 10 จุด</p></div>
+    </div>
+    <div class="nav"><i class="ti ti-layout-dashboard"></i><i class="ti ti-inbox"></i><i class="ti ti-tag"></i><i class="ti ti-map-2 on"></i><i class="ti ti-users"></i></div>
+  </div><div class="ph-cap"><b>11. แผนที่เฝ้าระวัง</b>จุดที่ AI เจอ + วงรัศมี 5 กม.</div></div>
+
+  <div class="ph"><div class="ph-screen">
+    <div class="appbar" style="background:#0F5C2E"><i class="ti ti-arrow-left"></i><span>รายละเอียดการระบาด</span></div>
+    <div class="body" style="gap:9px">
+      <div class="alert"><div class="top"><i class="ti ti-alert-triangle"></i> โรคไหม้ข้าว (Rice Blast)</div><p class="sub" style="margin:0">ตรวจพบเข้าเกณฑ์การระบาด</p></div>
+      <div class="statbar">
+        <div class="s"><small>จุดที่พบ</small><b style="color:#A32D2D">14</b></div>
+        <div class="s"><small>รัศมี</small><b>5 กม.</b></div>
+        <div class="s"><small>ใน 7 วัน</small><b>+9</b></div>
+      </div>
+      <div style="margin-top:2px">
+        <div class="kv"><span>พื้นที่</span><b>อ.คลองหลวง ปทุมธานี</b></div>
+        <div class="kv"><span>ผู้ใช้กระทบ</span><b>~ 86 ราย</b></div>
+        <div class="kv" style="border:none"><span>ความมั่นใจเฉลี่ย</span><b>89%</b></div>
+      </div>
+      <p class="sub" style="margin:2px 0 0;font-weight:500;color:var(--text-primary)">ตัวอย่างที่จะส่งให้ผู้ใช้</p>
+      <div class="preview"><i class="ti ti-bell-ringing"></i><div><b>เตือนโรคไหม้ข้าวระบาด</b><small>พบการระบาดใกล้พื้นที่ของคุณ (5 กม.) ตรวจแปลงนาและงดให้น้ำขัง</small></div></div>
+      <div style="display:flex;gap:8px;margin-top:auto">
+        <div class="sbtn ghost" style="flex:1"><i class="ti ti-x"></i> ปิดเคส</div>
+        <div class="sbtn danger" style="flex:1.4"><i class="ti ti-send"></i> กระจายเตือน</div>
+      </div>
+    </div></div><div class="ph-cap"><b>12. ยืนยัน + กระจายเตือน</b>แอดมินตรวจก่อนส่ง</div></div>
+
+  <div class="ph"><div class="ph-screen">
+    <div class="appbar" style="background:#3B6D11"><i class="ti ti-plant-2"></i><span>สวัสดี ลุงสมชาย</span><i class="ti ti-bell" style="margin-left:auto"></i></div>
+    <div class="body" style="gap:9px">
+      <div class="alert">
+        <div class="top"><i class="ti ti-bell-ringing"></i> เตือนโรคไหม้ข้าวระบาด</div>
+        <p class="sub" style="margin:0;color:#791F1F">พบการระบาดใกล้พื้นที่คุณ (ในรัศมี 5 กม.) ตรวจแปลงนาและงดให้น้ำขัง</p>
+        <div style="font-size:9.5px;color:#A32D2D;margin-top:2px"><i class="ti ti-map-pin"></i> อ.คลองหลวง · 2 ชม.ที่แล้ว</div>
+      </div>
+      <div class="wcard"><i class="ti ti-sun"></i><div><b style="font-size:14px;font-weight:500">33°C · แดดจัด</b><br><small style="font-size:9px">ปทุมธานี</small></div></div>
+      <div class="tg">
+        <div class="tile" style="background:#EAF3DE;color:#27500A"><i class="ti ti-virus"></i><b>ถามโรคข้าว</b><small>ถ่ายรูปวินิจฉัย</small></div>
+        <div class="tile" style="background:#FAEEDA;color:#854F0B"><i class="ti ti-bug"></i><b>ถามศัตรูพืช</b><small>ตรวจแมลง</small></div>
+      </div>
+    </div>
+    <div class="nav"><i class="ti ti-home on"></i><i class="ti ti-history"></i><i class="ti ti-cloud"></i><i class="ti ti-user"></i></div>
+  </div><div class="ph-cap"><b>13. ผู้ใช้เห็นการเตือน</b>การ์ดเด่นบนหน้าหลัก</div></div>
+
+</div>
+
+</body>
+</html>

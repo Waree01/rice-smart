@@ -2,9 +2,9 @@
 // app_database.dart
 // ------------------------------------------------------------
 // ไฟล์นี้ทำอะไร: ตัวจัดการฐานข้อมูล SQLite (sqflite) เพียงตัวเดียวของแอป กำหนดชื่อตาราง สคีมา และเวอร์ชัน
-//   บริการเก็บข้อมูลอื่น ๆ (ประวัติการวินิจฉัย โพสต์ชุมชน ตัวอย่างฝึกโมเดล โปรไฟล์เกษตรกร) ใช้ไฟล์ฐานข้อมูลร่วมกัน
+//   บริการเก็บข้อมูลในเครื่อง (ประวัติการวินิจฉัย โปรไฟล์เกษตรกร) ใช้ไฟล์ฐานข้อมูลร่วมกัน (โพสต์ชุมชน/ข้อมูลฝึกย้ายไป Firestore แล้วตั้งแต่ v3)
 //   รวมตรรกะสร้างตารางครั้งแรก (onCreate) และการอัปเกรดสคีมาเมื่อเวอร์ชันเปลี่ยน (onUpgrade)
-//   อยู่ในชั้น data/service ที่ DiagnosisHistoryService และ CommunityFeedService เรียกใช้
+//   อยู่ในชั้น data/service ที่ DiagnosisHistoryService และ ProfileRepository เรียกใช้
 // ============================================================
 
 import 'package:logger/logger.dart';
@@ -32,12 +32,10 @@ class AppDatabase {
   static const _dbName = 'rice_smart.db';
 
   /// เวอร์ชันสคีมา ต้องเพิ่มค่านี้ทุกครั้งที่เปลี่ยนโครงสร้างตาราง เพื่อให้ onUpgrade ทำงาน
-  static const _dbVersion = 2;
+  static const _dbVersion = 3;
 
   /// Table names — referenced by the per-entity services.
   static const diagnosisHistoryTable = 'diagnosis_history';
-  static const communityPostsTable = 'community_posts';
-  static const trainingSamplesTable = 'training_samples';
   static const farmerProfileTable = 'farmer_profile';
 
   /// เก็บ Future ของการเปิดฐานข้อมูลแบบ static เพื่อให้เปิดเพียงครั้งเดียวทั้งแอป (singleton)
@@ -63,8 +61,6 @@ class AppDatabase {
   /// ถูกเรียกเมื่อติดตั้งแอปครั้งแรก: สร้างทุกตารางตามสคีมาล่าสุด
   Future<void> _onCreate(Database db, int version) async {
     await _createDiagnosisHistory(db);
-    await _createCommunityPosts(db);
-    await _createTrainingSamples(db);
     await _createFarmerProfile(db);
     _logger.i('Created all tables (schema v$version)');
   }
@@ -72,12 +68,15 @@ class AppDatabase {
   /// ถูกเรียกเมื่อผู้ใช้อัปเดตแอปจากเวอร์ชันสคีมาเก่า: เพิ่มเฉพาะตารางที่ยังขาด โดยไม่ลบข้อมูลเดิม
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
     _logger.i('Database upgrade $oldVersion -> $newVersion');
-    // v1 shipped with only diagnosis_history; v2 adds the community, training
-    // and profile tables. Create whatever the old schema is missing.
+    // v1 shipped with only diagnosis_history; v2 added the profile table
+    // (and community/training tables that v3 removes again).
     if (oldVersion < 2) {
-      await _createCommunityPosts(db);
-      await _createTrainingSamples(db);
       await _createFarmerProfile(db);
+    }
+    // v3: community posts and the training dataset moved to Firestore.
+    if (oldVersion < 3) {
+      await db.execute('DROP TABLE IF EXISTS community_posts');
+      await db.execute('DROP TABLE IF EXISTS training_samples');
     }
   }
 
@@ -101,44 +100,6 @@ class AppDatabase {
       'CREATE INDEX idx_${diagnosisHistoryTable}_detectedAt '
       'ON $diagnosisHistoryTable (detectedAt DESC)',
     );
-  }
-
-  /// สร้างตารางโพสต์ของฟีดชุมชน
-  Future<void> _createCommunityPosts(Database db) async {
-    // `comments` holds a JSON array of comment objects (nested rows the UI
-    // always loads together with the post), `isOfficial`/`likedByMe` are
-    // 0/1 since SQLite has no boolean type.
-    await db.execute('''
-      CREATE TABLE $communityPostsTable (
-        id          TEXT PRIMARY KEY,
-        authorId    TEXT NOT NULL,
-        authorName  TEXT NOT NULL,
-        provinceTh  TEXT,
-        text        TEXT NOT NULL DEFAULT '',
-        imagePath   TEXT,
-        isOfficial  INTEGER NOT NULL DEFAULT 0,
-        createdAt   TEXT NOT NULL,
-        likeCount   INTEGER NOT NULL DEFAULT 0,
-        likedByMe   INTEGER NOT NULL DEFAULT 0,
-        comments    TEXT NOT NULL DEFAULT '[]'
-      )
-    ''');
-  }
-
-  /// สร้างตารางตัวอย่างข้อมูลสำหรับฝึกโมเดล (รูป + ป้ายกำกับ + แหล่งที่มา)
-  Future<void> _createTrainingSamples(Database db) async {
-    await db.execute('''
-      CREATE TABLE $trainingSamplesTable (
-        id         TEXT PRIMARY KEY,
-        kind       TEXT NOT NULL,
-        labelId    TEXT NOT NULL,
-        imagePath  TEXT,
-        note       TEXT,
-        source     TEXT NOT NULL DEFAULT 'manual',
-        createdAt  TEXT NOT NULL,
-        updatedAt  TEXT NOT NULL
-      )
-    ''');
   }
 
   /// สร้างตารางโปรไฟล์เกษตรกร (ชื่อ จังหวัด พิกัด ขนาดนา โมเดล LLM ที่ชอบ ภาษา และบทบาท)

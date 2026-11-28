@@ -6,8 +6,6 @@
 // เปิดมาจากหน้าคิวรอตรวจสอบ (review_queue_screen.dart) หรือเมนูในแดชบอร์ด
 // ============================================================
 
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -15,6 +13,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/canonical_labels.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../models/review_sample.dart';
+import '../../../shared/widgets/storage_image.dart';
 import '../providers/admin_providers.dart';
 
 /// Active-learning labeller (mockup screen 9).
@@ -55,7 +54,8 @@ class _DataLabelingScreenState extends ConsumerState<DataLabelingScreen> {
 
   /// ดึงคิวที่รอตรวจจาก service แล้วรีเซ็ตตัวนับ/ป้ายเริ่มต้น
   Future<void> _load() async {
-    final queue = await ref.read(reviewQueueServiceProvider).pending();
+    final queue =
+        await ref.read(reviewQueueServiceProvider).watchPending().first;
     // กันเรียก setState หลังหน้าถูกปิดไปแล้วระหว่างรอ await
     if (!mounted) return;
     setState(() {
@@ -83,8 +83,12 @@ class _DataLabelingScreenState extends ConsumerState<DataLabelingScreen> {
     final sample = _current;
     // ต้องมีทั้งภาพและป้ายที่เลือก ถึงจะบันทึกได้
     if (sample == null || _selected == null) return;
-    await ref.read(reviewQueueServiceProvider).label(sample.id, _selected!);
-    refreshAdmin(ref);
+    try {
+      await ref.read(reviewQueueServiceProvider).label(sample.id, _selected!);
+    } catch (_) {
+      _showError();
+      return;
+    }
     _advance();
   }
 
@@ -92,9 +96,21 @@ class _DataLabelingScreenState extends ConsumerState<DataLabelingScreen> {
   Future<void> _skip() async {
     final sample = _current;
     if (sample == null) return;
-    await ref.read(reviewQueueServiceProvider).skip(sample.id);
-    refreshAdmin(ref);
+    try {
+      await ref.read(reviewQueueServiceProvider).skip(sample.id);
+    } catch (_) {
+      _showError();
+      return;
+    }
     _advance();
+  }
+
+  /// แจ้งเตือนเมื่อบันทึกไม่สำเร็จ (เช่น ไม่มีสิทธิ์/ไม่มีอินเทอร์เน็ต)
+  void _showError() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('บันทึกไม่สำเร็จ กรุณาลองใหม่')),
+    );
   }
 
   @override
@@ -161,8 +177,18 @@ class _LabelingBody extends StatelessWidget {
     // ตัวเลือกป้าย: ใช้รายชื่อคลาสมาตรฐานตามชนิด (โรค หรือ ศัตรูพืช) ให้ตรงกับที่โมเดลรู้จัก
     final labels = CanonicalLabels.forKind(isPest: sample.isPest);
     final path = sample.imagePath;
-    // ถ้าไม่มีไฟล์ภาพ (เช่นข้อมูลตัวอย่างจำลอง) จะแสดงกล่องสีเข้มพร้อมไอคอนแทน
-    final hasImage = path != null && File(path).existsSync();
+    // ถ้าไม่มีภาพ (อัปโหลดไม่สำเร็จ) จะแสดงกล่องสีเข้มพร้อมไอคอนแทน
+    final placeholder = Container(
+      height: 200,
+      width: double.infinity,
+      color: const Color(0xFF173404),
+      alignment: Alignment.center,
+      child: Icon(
+        sample.isPest ? Icons.bug_report : Icons.local_florist,
+        size: 56,
+        color: const Color(0xFFC0DD97),
+      ),
+    );
 
     return SafeArea(
       child: Padding(
@@ -174,23 +200,13 @@ class _LabelingBody extends StatelessWidget {
             // Image / dark placeholder
             ClipRRect(
               borderRadius: BorderRadius.circular(12),
-              child: hasImage
-                  ? Image.file(
-                      File(path),
+              child: path == null
+                  ? placeholder
+                  : StorageImage(
+                      path: path,
                       height: 200,
                       width: double.infinity,
-                      fit: BoxFit.cover,
-                    )
-                  : Container(
-                      height: 200,
-                      width: double.infinity,
-                      color: const Color(0xFF173404),
-                      alignment: Alignment.center,
-                      child: Icon(
-                        sample.isPest ? Icons.bug_report : Icons.local_florist,
-                        size: 56,
-                        color: const Color(0xFFC0DD97),
-                      ),
+                      placeholder: placeholder,
                     ),
             ),
             const SizedBox(height: 16),

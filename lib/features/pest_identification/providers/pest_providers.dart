@@ -49,6 +49,9 @@ class PestDetectionController extends StateNotifier<AsyncValue<PestResult?>> {
       // รันโมเดลบนเครื่องแล้วแสดงผลทันที ก่อนทำงานเบื้องหลังอื่น ๆ
       final result = await _service.detect(imagePath: imagePath);
       state = AsyncValue.data(result);
+      // Not a rice pest: no history, community report or admin review noise.
+      // (ไม่ใช่แมลงศัตรูข้าว: ไม่บันทึก/ไม่รายงาน/ไม่ส่งแอดมิน)
+      if (result.isOutOfScope) return;
       // งานต่อเนื่องหลังได้ผล: เก็บประวัติ / แจ้งชุมชน / ส่งตรวจทาน
       await _saveToHistory(result, imagePath);
       await _maybeReportToCommunity(result);
@@ -89,7 +92,7 @@ class PestDetectionController extends StateNotifier<AsyncValue<PestResult?>> {
           aiGuessId: primary.id,
           aiGuessTh: primary.nameTh,
           confidence: primary.confidence,
-          imagePath: imagePath,
+          localImagePath: imagePath,
         );
   }
 

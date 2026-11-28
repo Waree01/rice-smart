@@ -36,6 +36,11 @@ class PestDetection {
   });
 }
 
+/// Outcome class of a pest inference.
+///
+/// (ภาษาไทย) identified = ระบุได้, uncertain = ไม่แน่ใจ, outOfScope = ไม่ใช่แมลงศัตรูข้าว
+enum PestResultStatus { identified, uncertain, outOfScope }
+
 /// Aggregated result from one pest inference run.
 ///
 /// (ภาษาไทย) ผลรวมของการวิเคราะห์ภาพหนึ่งครั้ง — รายการที่ตรวจพบ คำแนะนำ และเวลา
@@ -47,12 +52,22 @@ class PestResult {
   /// Top-line recommendation (Thai) built from the primary detection.
   final String recommendation;
 
+  /// Identified / uncertain / out of scope. (สถานะผลลัพธ์)
+  final PestResultStatus status;
+
   const PestResult({
     required this.detections,
     required this.recommendation,
     required this.detectedAt,
     this.imagePath,
+    this.status = PestResultStatus.identified,
   });
+
+  /// True when the photo was judged not to be a rice pest.
+  bool get isOutOfScope => status == PestResultStatus.outOfScope;
+
+  /// True when the model could not commit to a pest.
+  bool get isUncertain => status == PestResultStatus.uncertain;
 
   /// ผลลำดับแรก (ความมั่นใจสูงสุด) หรือ null ถ้าไม่พบอะไร
   PestDetection? get primary => detections.isEmpty ? null : detections.first;

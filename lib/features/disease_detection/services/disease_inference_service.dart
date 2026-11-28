@@ -12,6 +12,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:image/image.dart' as img;
 import 'package:tflite_flutter/tflite_flutter.dart';
 
+import '../../../core/ml/ood_gate.dart';
 import '../../../data/knowledge_base.dart';
 import '../../../models/disease_result.dart';
 
@@ -50,25 +51,42 @@ class DiseaseInferenceService {
   Future<DiseaseResult> classify({
     required String imagePath,
   }) async {
-    // รันโมเดลเพื่อได้ label ที่มั่นใจสุดและค่าความมั่นใจ
-    final prediction = await _runModel(imagePath);
+    // รันโมเดลเพื่อได้คะแนนทุกคลาส แล้วให้ OodGate ตัดสินว่าเชื่อได้หรือไม่
+    final decision = await _runModel(imagePath);
 
-    // Below the confidence floor the top class is not trustworthy (this is the
-    // main driver of the lab-to-field generalization gap: field photos land on
-    // a weak, low-probability argmax). Return an explicit "unsure" result and
-    // steer the farmer to retry / ask an expert instead of naming a disease we
-    // don't actually believe in.
-    if (prediction.confidence < confidenceFloor) {
+    // The photo is not a rice leaf (model's `other` class). Do not name a
+    // disease, and never look `other` up in the KnowledgeBase.
+    if (decision.verdict == OodVerdict.outOfScope) {
       return DiseaseResult(
-        diseaseName: 'ไม่แน่ใจ — ระบุโรคไม่ได้',
-        diseaseNameEn: 'Uncertain',
-        confidence: prediction.confidence,
+        status: DiseaseResultStatus.outOfScope,
+        diseaseName: 'ไม่สามารถระบุได้',
+        diseaseNameEn: 'Not a rice leaf',
+        confidence: decision.confidence,
         severity: DiseaseSeverity.low,
-        recommendation: _fallbackRecommendation,
+        recommendation:
+            'ไม่สามารถระบุได้ เนื่องจากรูปนี้ไม่ใช่ใบข้าว กรุณาถ่ายรูปใบข้าวให้ชัดและเห็นอาการเด่น แล้วลองใหม่ครับ',
         imagePath: imagePath,
         detectedAt: DateTime.now(),
       );
     }
+
+    // Below the confidence floor / thin margin / flat distribution the top
+    // class is not trustworthy (lab-to-field gap). Return an explicit
+    // "unsure" result instead of naming a disease we don't believe in.
+    if (decision.verdict == OodVerdict.uncertain) {
+      return DiseaseResult(
+        status: DiseaseResultStatus.uncertain,
+        diseaseName: 'ไม่แน่ใจ — ระบุโรคไม่ได้',
+        diseaseNameEn: 'Uncertain',
+        confidence: decision.confidence,
+        severity: DiseaseSeverity.low,
+        recommendation:
+            'ไม่แน่ใจชนิดโรค รูปอาจไม่ใช่ใบข้าว หรือเห็นอาการไม่ชัด ลองถ่ายใบข้าวใหม่ให้ชัดขึ้น หรือปรึกษาเจ้าหน้าที่เกษตรในพื้นที่ครับ',
+        imagePath: imagePath,
+        detectedAt: DateTime.now(),
+      );
+    }
+    final prediction = _Prediction(decision.label, decision.confidence);
 
     // ค้นรายละเอียดโรค (ชื่อไทย/อังกฤษ คำแนะนำ) จากฐานความรู้ด้วย id ของ label
     final kbEntry = await KnowledgeBase.instance.diseaseById(prediction.id);
@@ -91,8 +109,8 @@ class DiseaseInferenceService {
   }
 
   // ── Model ─────────────────────────────────────────────────────────
-  /// รันโมเดล TFLite กับรูป: เตรียมภาพ -> สร้าง input tensor -> inference -> เลือก argmax
-  Future<_Prediction> _runModel(String imagePath) async {
+  /// รันโมเดล TFLite กับรูป: เตรียมภาพ -> สร้าง input tensor -> inference -> OodGate
+  Future<OodDecision> _runModel(String imagePath) async {
     // โหลดโมเดล TFLite และรายชื่อ label จาก assets (ถ้ายังไม่เคยโหลด)
     final interpreter = await _loadInterpreter();
     final labels = await _loadLabels();
@@ -124,18 +142,25 @@ class DiseaseInferenceService {
     );
 
     // 3. Output tensor [1, N] float32 softmax probabilities.
+    // Guard: the label file and the model head must agree on class count,
+    // otherwise argmax→label mapping is silently wrong (e.g. a 6-output
+    // model shipped with a stale 5-line labels file).
+    // (ไทย) จำนวนคลาสใน labels.txt ต้องเท่ากับ output ของโมเดล
+    final outShape = interpreter.getOutputTensor(0).shape;
+    if (outShape.isEmpty || outShape.last != labels.length) {
+      throw StateError(
+        'labels/model mismatch: labels=${labels.length}, '
+        'model output=$outShape',
+      );
+    }
     final output = List.generate(1, (_) => List.filled(labels.length, 0.0));
     interpreter.run(input, output);
 
     // 4. argmax → label (index maps into disease_labels.txt).
-    // เลือก class ที่ค่าความมั่นใจสูงสุด (argmax)
-    final scores = output[0];
-    var best = 0;
-    for (var i = 1; i < scores.length; i++) {
-      if (scores[i] > scores[best]) best = i;
-    }
-    final label = best < labels.length ? labels[best] : labels.last;
-    return _Prediction(label, scores[best].toDouble());
+    // ส่งคะแนนทั้งหมดให้ OodGate (argmax + other + margin + entropy)
+    final scores = output[0].map((e) => e.toDouble()).toList(growable: false);
+    return const OodGate(confidenceFloor: confidenceFloor)
+        .evaluate(scores, labels);
   }
 
   /// โหลด Interpreter จากไฟล์โมเดลใน assets (แบบ lazy + cache ไว้ใช้ซ้ำ)

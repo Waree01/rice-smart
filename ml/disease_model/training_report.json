@@ -1,6 +1,6 @@
 {
-  "version": "1.0.0",
-  "dataset": "sharmin3/Rice-Leaf-Disease + anthony2261/paddy-disease-classification",
+  "version": "1.1.0",
+  "dataset": "anthony2261/paddy-disease-classification + sharmin3/Rice-Leaf-Disease",
   "architecture": "MobileNetV2",
   "img_size": 224,
   "classes": [
@@ -8,95 +8,128 @@
     "brown_spot",
     "bacterial_leaf_blight",
     "tungro",
-    "healthy"
+    "healthy",
+    "other"
   ],
-  "test_accuracy_keras": 0.8781301975250244,
-  "test_loss_keras": 0.3382991850376129,
+  "test_accuracy_keras": 0.9019337296485901,
+  "test_loss_keras": 0.2828793525695801,
   "per_class_metrics": {
     "rice_blast": {
-      "precision": 0.908695652173913,
-      "recall": 0.836,
-      "f1-score": 0.8708333333333333,
+      "precision": 0.8582677165354331,
+      "recall": 0.872,
+      "f1-score": 0.8650793650793651,
       "support": 250.0
     },
     "brown_spot": {
-      "precision": 0.85,
-      "recall": 0.884,
-      "f1-score": 0.8666666666666667,
+      "precision": 0.8587786259541985,
+      "recall": 0.9,
+      "f1-score": 0.87890625,
       "support": 250.0
     },
     "bacterial_leaf_blight": {
-      "precision": 0.821917808219178,
-      "recall": 0.8695652173913043,
-      "f1-score": 0.8450704225352113,
+      "precision": 0.8857142857142857,
+      "recall": 0.8985507246376812,
+      "f1-score": 0.8920863309352518,
       "support": 207.0
     },
     "tungro": {
-      "precision": 0.8464566929133859,
-      "recall": 0.8921161825726142,
-      "f1-score": 0.8686868686868687,
+      "precision": 0.9017857142857143,
+      "recall": 0.8381742738589212,
+      "f1-score": 0.8688172043010752,
       "support": 241.0
     },
     "healthy": {
-      "precision": 0.9659574468085106,
-      "recall": 0.908,
-      "f1-score": 0.9360824742268041,
+      "precision": 0.9183673469387755,
+      "recall": 0.9,
+      "f1-score": 0.9090909090909091,
       "support": 250.0
     },
-    "accuracy": 0.8781302170283807,
+    "other": {
+      "precision": 0.9881422924901185,
+      "recall": 1.0,
+      "f1-score": 0.9940357852882704,
+      "support": 250.0
+    },
+    "accuracy": 0.9019337016574586,
     "macro avg": {
-      "precision": 0.8786055200229976,
-      "recall": 0.8779362799927837,
-      "f1-score": 0.8774679530897769,
-      "support": 1198.0
+      "precision": 0.9018426636530875,
+      "recall": 0.9014541664161003,
+      "f1-score": 0.9013359741158119,
+      "support": 1448.0
     },
     "weighted avg": {
-      "precision": 0.8808817395985825,
-      "recall": 0.8781302170283807,
-      "f1-score": 0.8786967707637939,
-      "support": 1198.0
+      "precision": 0.9023219680699902,
+      "recall": 0.9019337016574586,
+      "f1-score": 0.901812772171818,
+      "support": 1448.0
     }
   },
   "confusion_matrix": [
     [
-      209,
-      10,
-      12,
-      17,
+      218,
+      9,
+      6,
+      9,
+      6,
       2
     ],
     [
+      5,
+      225,
+      8,
+      8,
       4,
-      221,
-      13,
-      12,
       0
     ],
     [
-      6,
-      14,
-      180,
-      5,
-      2
+      9,
+      7,
+      186,
+      4,
+      1,
+      0
     ],
     [
-      8,
-      9,
+      15,
+      10,
       5,
-      215,
-      4
+      202,
+      9,
+      0
     ],
     [
-      3,
-      6,
-      9,
+      7,
+      11,
       5,
-      227
+      1,
+      225,
+      1
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      250
     ]
   ],
-  "epochs_stage1": 8,
+  "ood_other_recall": 1.0,
+  "ood_false_reject_rate": 0.0025041736227045075,
+  "in_domain_accuracy": 0.8814691151919867,
+  "ood_negative_sources": [
+    "frgfm/imagenette (320px)",
+    "mohanty/PlantVillage (color)",
+    "Zenodo 10.5281/zenodo.8418217 (Rice Pest Dataset)"
+  ],
+  "ood_negative_counts": {
+    "imagenette": 1200,
+    "rice_pest": 600,
+    "plantvillage": 700
+  },
+  "epochs_stage1": 10,
   "epochs_stage2": 20,
-  "test_accuracy_tflite": 0.8739565943238731,
-  "tflite_size_mb": 2.59,
-  "accuracy_drop_int8": 0.0042
+  "test_accuracy_tflite": 0.9005524861878453,
+  "tflite_size_mb": 2.6,
+  "accuracy_drop_int8": 0.0014
 }

@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "dataset": "Zenodo 10.5281/zenodo.8418217 (Rice Pest Dataset)",
   "architecture": "MobileNetV2",
   "img_size": 224,
@@ -8,27 +8,28 @@
     "rice_stem_borer",
     "rice_leaffolder",
     "rice_leafhopper",
-    "rice_gall_midge"
+    "rice_gall_midge",
+    "other"
   ],
-  "test_accuracy_keras": 0.8787878751754761,
-  "test_loss_keras": 0.35258686542510986,
+  "test_accuracy_keras": 0.8856208920478821,
+  "test_loss_keras": 0.320901095867157,
   "per_class_metrics": {
     "brown_planthopper": {
-      "precision": 0.7878787878787878,
-      "recall": 0.7222222222222222,
-      "f1-score": 0.7536231884057971,
+      "precision": 0.8181818181818182,
+      "recall": 0.75,
+      "f1-score": 0.782608695652174,
       "support": 36.0
     },
     "rice_stem_borer": {
-      "precision": 0.8846153846153846,
-      "recall": 0.9324324324324325,
-      "f1-score": 0.9078947368421053,
+      "precision": 0.9117647058823529,
+      "recall": 0.8378378378378378,
+      "f1-score": 0.8732394366197183,
       "support": 74.0
     },
     "rice_leaffolder": {
-      "precision": 0.9041095890410958,
-      "recall": 0.9041095890410958,
-      "f1-score": 0.9041095890410958,
+      "precision": 0.8072289156626506,
+      "recall": 0.9178082191780822,
+      "f1-score": 0.8589743589743589,
       "support": 73.0
     },
     "rice_leafhopper": {
@@ -43,60 +44,92 @@
       "f1-score": 0.9565217391304348,
       "support": 23.0
     },
-    "accuracy": 0.8787878787878788,
+    "other": {
+      "precision": 0.9733333333333334,
+      "recall": 0.9733333333333334,
+      "f1-score": 0.9733333333333334,
+      "support": 75.0
+    },
+    "accuracy": 0.8856209150326797,
     "macro avg": {
-      "precision": 0.8732917667998074,
-      "recall": 0.863057196565237,
-      "f1-score": 0.8676951568063356,
-      "support": 231.0
+      "precision": 0.8833939742539872,
+      "recall": 0.8725835215799481,
+      "f1-score": 0.8768340157203774,
+      "support": 306.0
     },
     "weighted avg": {
-      "precision": 0.877309559127741,
-      "recall": 0.8787878787878788,
-      "f1-score": 0.8775879159057602,
-      "support": 231.0
+      "precision": 0.8878633263612628,
+      "recall": 0.8856209150326797,
+      "f1-score": 0.885316741254156,
+      "support": 306.0
     }
   },
   "confusion_matrix": [
     [
-      26,
-      2,
+      27,
+      0,
+      6,
       3,
-      4,
+      0,
+      0
+    ],
+    [
+      2,
+      62,
+      9,
+      1,
+      0,
+      0
+    ],
+    [
+      1,
+      3,
+      67,
+      0,
+      1,
       1
     ],
     [
-      3,
-      69,
+      2,
       2,
       0,
-      0
-    ],
-    [
-      3,
-      4,
-      66,
-      0,
-      0
-    ],
-    [
-      1,
-      2,
-      2,
       20,
+      0,
+      1
+    ],
+    [
+      1,
+      0,
+      0,
+      0,
+      22,
       0
     ],
     [
       0,
       1,
+      1,
       0,
       0,
-      22
+      73
     ]
   ],
+  "ood_other_recall": 0.9733333333333334,
+  "ood_false_reject_rate": 0.008658008658008658,
+  "in_domain_accuracy": 0.8571428571428571,
+  "ood_negative_sources": [
+    "frgfm/imagenette (320px)",
+    "mohanty/PlantVillage (color)",
+    "sharmin3/Rice-Leaf-Disease"
+  ],
+  "ood_negative_counts": {
+    "imagenette": 350,
+    "rice_leaf": 250,
+    "plantvillage": 150
+  },
   "epochs_stage1": 10,
   "epochs_stage2": 20,
-  "test_accuracy_tflite": 0.8701298701298701,
-  "tflite_size_mb": 2.59,
-  "accuracy_drop_int8": 0.0087
+  "test_accuracy_tflite": 0.8856209150326797,
+  "tflite_size_mb": 2.6,
+  "accuracy_drop_int8": -0.0
 }

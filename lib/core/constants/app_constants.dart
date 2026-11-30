@@ -16,8 +16,9 @@ class AppConstants {
   // App Info
   static const String appName = 'RiceSmart';
   static const String appNameThai = 'ไรซ์สมาร์ท';
-  static const String chatbotName = 'Pasadee';
-  static const String chatbotNameThai = 'พัสดี';
+  // ชื่อที่ผู้ใช้เห็นคือ "น้องข้าวหอม" (ชาวนาเสมือน); ชื่อในโค้ด/เอกสารยังใช้ Pasadee
+  static const String chatbotName = 'Nong Khao Hom';
+  static const String chatbotNameThai = 'น้องข้าวหอม';
 
   // ตำแหน่งไฟล์โมเดล TFLite และไฟล์รายชื่อคลาส (labels) ใน assets
   // ลำดับบรรทัดใน labels ต้องตรงกับลำดับเอาต์พุตของโมเดล
@@ -46,12 +47,9 @@ class AppConstants {
   static const String localeKey = 'locale';
   static const String onboardingKey = 'onboarding_complete';
 
-  // id ของผู้ให้บริการ LLM ที่ gateway รองรับ (ต้องตรงกับ Env.providerKeys)
-  // Supported LLM Providers
+  // id ของผู้ให้บริการ LLM ที่ gateway แชตรองรับ (ต้องตรงกับ Env.providerKeys)
+  // Supported LLM Providers (chat) — Typhoon only
   static const List<String> llmProviders = [
-    'claude',
-    'gpt',
-    'gemini',
     'typhoon',
   ];
 }

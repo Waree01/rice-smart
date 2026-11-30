@@ -13,8 +13,8 @@ import 'package:logger/logger.dart';
 import '../../../core/services/auth_service.dart';
 import '../../../core/services/location_service.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../models/farmer_profile.dart';
 import '../providers/profile_providers.dart';
+import '../widgets/profile_widgets.dart';
 
 /// Profile edit form.
 ///
@@ -50,6 +50,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   double? _lon;
   bool _locating = false;
 
+  /// กำลังบันทึกอยู่หรือไม่ (ปิดปุ่มบันทึกระหว่างรอ)
+  bool _saving = false;
+
   /// อ่านตำแหน่งปัจจุบันด้วย LocationService
   Future<void> _useCurrentLocation() async {
     setState(() => _locating = true);
@@ -77,6 +80,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     _sizeCtrl =
         TextEditingController(text: profile?.farmSizeRai?.toString() ?? '');
     _language = profile?.language ?? 'th';
+    // อัปเดตตัวอักษรอวาตาร์ตามชื่อที่พิมพ์
+    _nameCtrl.addListener(() => setState(() {}));
   }
 
   @override
@@ -91,6 +96,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   /// ตรวจฟอร์มแล้วบันทึกโปรไฟล์ แจ้งผลด้วย SnackBar และปิดหน้า
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
+    setState(() => _saving = true);
     // แปลงขนาดแปลงเป็นตัวเลข (ถ้ากรอกไม่ถูกต้องจะเป็น null = ไม่เปลี่ยน)
     final size = double.tryParse(_sizeCtrl.text.trim());
     final province = _provinceCtrl.text.trim();
@@ -127,8 +133,40 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     }
     // กัน context ใช้หลัง widget ถูกถอดออกจากหน้าจอไปแล้ว
     if (!mounted) return;
+    setState(() => _saving = false);
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('บันทึกข้อมูลเรียบร้อยครับ')),
+    );
+    Navigator.of(context).pop();
+  }
+
+  /// ยืนยันก่อนล้างข้อมูลโปรไฟล์ แล้วล้างจริงเมื่อกดยืนยัน
+  Future<void> _confirmClear() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('ล้างข้อมูลโปรไฟล์?'),
+        content: const Text(
+          'ชื่อ จังหวัด ขนาดแปลง และตำแหน่งที่บันทึกในเครื่องจะถูกลบ',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('ยกเลิก'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            child: const Text('ล้างข้อมูล'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await ref.read(profileControllerProvider.notifier).clear();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('ล้างข้อมูลแล้ว')),
     );
     Navigator.of(context).pop();
   }
@@ -137,175 +175,341 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   Widget build(BuildContext context) {
     // watch โปรไฟล์เพื่อให้หัวข้อและปุ่มล้างข้อมูลอัปเดตตามสถานะ
     final profile = ref.watch(profileControllerProvider);
+    final name = _nameCtrl.text.trim();
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('แก้ไขข้อมูลชาวนา'),
-        backgroundColor: AppColors.primaryDark,
-        foregroundColor: Colors.white,
-        actions: [
-          // ปุ่มล้างข้อมูล จะแสดงเมื่อมีโปรไฟล์อยู่แล้ว
-          if (profile != null)
-            IconButton(
-              tooltip: 'ล้างข้อมูล',
-              icon: const Icon(Icons.delete_outline),
-              onPressed: () async {
-                await ref.read(profileControllerProvider.notifier).clear();
-                if (!context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('ล้างข้อมูลแล้ว')),
-                );
-              },
-            ),
-        ],
-      ),
-      body: SafeArea(
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              _Header(profile: profile),
-              const SizedBox(height: 12),
-              TextFormField(
-                // ช่องชื่อ (จำเป็นต้องกรอก)
-                controller: _nameCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'ชื่อที่เรียกคุณ *',
-                  hintText: 'เช่น ลุงสมชาย หรือ น้องนก',
-                ),
-                validator: (v) =>
-                    v == null || v.trim().isEmpty ? 'กรุณาระบุชื่อ' : null,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                // ช่องจังหวัด (ไม่บังคับ)
-                controller: _provinceCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'จังหวัด',
-                  hintText: 'เช่น สุโขทัย นครสวรรค์',
-                ),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: _locating ? null : _useCurrentLocation,
-                icon: _locating
+      backgroundColor: AppColors.background,
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          border: Border(top: BorderSide(color: AppColors.border)),
+        ),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            child: SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: _saving ? null : _save,
+                icon: _saving
                     ? const SizedBox(
                         width: 18,
                         height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
                       )
-                    : Icon(_lat == null ? Icons.my_location : Icons.check),
-                label: Text(
-                  _lat == null ? 'ใช้ตำแหน่งปัจจุบัน' : 'ได้ตำแหน่งแล้ว',
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                // ช่องขนาดแปลงนา หน่วยไร่ (ไม่บังคับ)
-                controller: _sizeCtrl,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'ขนาดแปลงนา (ไร่)',
-                  hintText: 'เช่น 15',
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                // ตัวเลือกภาษาที่ใช้คุยกับพัสดี
-                'ภาษาที่ใช้คุย',
-                style: TextStyle(
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              RadioListTile<String>(
-                value: 'th',
-                // ignore: deprecated_member_use
-                groupValue: _language,
-                title: const Text('ไทย'),
-                // ignore: deprecated_member_use
-                onChanged: (v) => setState(() => _language = v ?? 'th'),
-              ),
-              RadioListTile<String>(
-                value: 'en',
-                // ignore: deprecated_member_use
-                groupValue: _language,
-                title: const Text('English'),
-                // ignore: deprecated_member_use
-                onChanged: (v) => setState(() => _language = v ?? 'th'),
-              ),
-              const SizedBox(height: 24),
-              ElevatedButton.icon(
-                onPressed: _save,
-                icon: const Icon(Icons.save),
+                    : const Icon(Icons.save_outlined),
                 label: const Text('บันทึก'),
               ),
-              const SizedBox(height: 12),
-              const Text(
-                'พิกัดที่แน่นอนเก็บในเครื่องของคุณเท่านั้น ระบบส่งขึ้นเซิร์ฟเวอร์เฉพาะพื้นที่โดยประมาณ (~5 กม.) เพื่อแจ้งเตือนการระบาด',
-                style: TextStyle(color: AppColors.textMuted, fontSize: 12),
-                textAlign: TextAlign.center,
-              ),
-            ],
+            ),
           ),
+        ),
+      ),
+      body: Column(
+        children: [
+          ProfileHeroHeader(
+            title: profile == null ? 'สร้างโปรไฟล์' : 'แก้ไขโปรไฟล์',
+            child: Column(
+              children: [
+                Container(
+                  width: 64,
+                  height: 64,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.18),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 1.5),
+                  ),
+                  child: name.isEmpty
+                      ? const Icon(Icons.person, color: Colors.white, size: 32)
+                      : Text(
+                          String.fromCharCode(name.runes.first),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 24,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'ข้อมูลนี้ช่วยให้น้องข้าวหอมแนะนำได้ตรงกับแปลงของคุณ',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.85),
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: Form(
+              key: _formKey,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+                children: [
+                  const ProfileSectionTitle('ข้อมูลส่วนตัว'),
+                  ProfileCard(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const _FieldLabel('ชื่อที่เรียกคุณ *'),
+                            TextFormField(
+                              // ช่องชื่อ (จำเป็นต้องกรอก)
+                              controller: _nameCtrl,
+                              decoration: const InputDecoration(
+                                hintText: 'เช่น ลุงสมชาย หรือ น้องนก',
+                                prefixIcon: Icon(
+                                  Icons.badge_outlined,
+                                  color: AppColors.greenInk,
+                                ),
+                              ),
+                              validator: (v) => v == null || v.trim().isEmpty
+                                  ? 'กรุณาระบุชื่อ'
+                                  : null,
+                            ),
+                            const SizedBox(height: 14),
+                            const _FieldLabel('จังหวัด'),
+                            TextFormField(
+                              // ช่องจังหวัด (ไม่บังคับ)
+                              controller: _provinceCtrl,
+                              decoration: const InputDecoration(
+                                hintText: 'เช่น สุโขทัย นครสวรรค์',
+                                prefixIcon: Icon(
+                                  Icons.location_city_outlined,
+                                  color: AppColors.greenInk,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton.icon(
+                                onPressed:
+                                    _locating ? null : _useCurrentLocation,
+                                style: _lat == null
+                                    ? null
+                                    : OutlinedButton.styleFrom(
+                                        backgroundColor: AppColors.greenFill,
+                                        foregroundColor: AppColors.greenInk,
+                                      ),
+                                icon: _locating
+                                    ? const SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : Icon(
+                                        _lat == null
+                                            ? Icons.my_location
+                                            : Icons.check,
+                                      ),
+                                label: Text(
+                                  _lat == null
+                                      ? 'ใช้ตำแหน่งปัจจุบัน'
+                                      : 'ได้ตำแหน่งแล้ว · จะใช้แจ้งเตือนการระบาด',
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            const _FieldLabel('ขนาดแปลงนา'),
+                            TextFormField(
+                              // ช่องขนาดแปลงนา หน่วยไร่ (ไม่บังคับ)
+                              controller: _sizeCtrl,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                hintText: 'เช่น 15',
+                                suffixText: 'ไร่',
+                                prefixIcon: Icon(
+                                  Icons.grass_outlined,
+                                  color: AppColors.greenInk,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  const ProfileSectionTitle('น้องข้าวหอม (พัสดี)'),
+                  ProfileCard(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const _FieldLabel('ภาษาที่ใช้คุย'),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _LanguageOption(
+                                    title: 'ไทย',
+                                    subtitle: 'ภาษาไทย',
+                                    selected: _language == 'th',
+                                    onTap: () =>
+                                        setState(() => _language = 'th'),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: _LanguageOption(
+                                    title: 'English',
+                                    subtitle: 'English',
+                                    selected: _language == 'en',
+                                    onTap: () =>
+                                        setState(() => _language = 'en'),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppColors.blueFill,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.lock_outline,
+                          size: 16,
+                          color: AppColors.blueInk,
+                        ),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'พิกัดที่แน่นอนเก็บในเครื่องของคุณเท่านั้น ระบบส่งขึ้นเซิร์ฟเวอร์เฉพาะพื้นที่โดยประมาณ (~5 กม.) เพื่อแจ้งเตือนการระบาด',
+                            style: TextStyle(
+                              color: AppColors.blueInk,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (profile != null) ...[
+                    const SizedBox(height: 12),
+                    Center(
+                      child: TextButton.icon(
+                        onPressed: _confirmClear,
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppColors.error,
+                        ),
+                        icon: const Icon(Icons.delete_outline),
+                        label: const Text('ล้างข้อมูลโปรไฟล์'),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Small label shown above a form field.
+///
+/// (ไทย) ป้ายกำกับเล็กเหนือช่องกรอก
+class _FieldLabel extends StatelessWidget {
+  final String text;
+  const _FieldLabel(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+          color: AppColors.textSecondary,
         ),
       ),
     );
   }
 }
 
-/// กล่องหัวข้อด้านบนฟอร์ม เปลี่ยนข้อความตามว่ากำลังแก้ไขหรือสร้างโปรไฟล์ใหม่
-class _Header extends StatelessWidget {
-  final FarmerProfile? profile;
-  const _Header({this.profile});
+/// One option of the two-way language chooser.
+///
+/// (ไทย) ตัวเลือกภาษาแบบแท็บคู่ ไฮไลต์เมื่อถูกเลือก
+class _LanguageOption extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _LanguageOption({
+    required this.title,
+    required this.subtitle,
+    required this.selected,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    // มีโปรไฟล์อยู่แล้ว = โหมดแก้ไข, ไม่มี = โหมดสร้างใหม่
-    final isEdit = profile != null;
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.greenFill,
-        border: Border.all(color: AppColors.border),
+    final fg = selected ? AppColors.greenInk : AppColors.textSecondary;
+    return Material(
+      color: selected ? AppColors.greenFill : AppColors.surface,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
+        side: selected
+            ? const BorderSide(color: AppColors.primary, width: 1.5)
+            : const BorderSide(color: AppColors.border),
       ),
-      padding: const EdgeInsets.all(16),
-      child: Row(
-        children: [
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              color: AppColors.primary,
-              borderRadius: BorderRadius.circular(28),
-            ),
-            child: const Icon(Icons.agriculture, color: Colors.white),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  isEdit ? 'แก้ไขข้อมูลชาวนา' : 'สร้างโปรไฟล์',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 16,
-                    color: AppColors.greenInk,
-                  ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        color: fg,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(subtitle, style: TextStyle(color: fg, fontSize: 12)),
+                  ],
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  isEdit
-                      ? 'แก้ข้อมูลเพื่อให้พัสดีแนะนำได้ตรงกว่าเดิม'
-                      : 'พัสดีจะรู้จักคุณมากขึ้น คำแนะนำจะเจาะจงกว่าเดิม',
-                  style: const TextStyle(color: AppColors.textSecondary),
+              ),
+              if (selected)
+                const Icon(
+                  Icons.check_circle,
+                  size: 20,
+                  color: AppColors.greenInk,
                 ),
-              ],
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

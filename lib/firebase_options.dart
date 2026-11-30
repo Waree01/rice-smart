@@ -28,10 +28,9 @@ class DefaultFirebaseOptions {
       case TargetPlatform.iOS:
         return ios;
       case TargetPlatform.macOS:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions have not been configured for macos - '
-          'you can reconfigure this by running the FlutterFire CLI again.',
-        );
+        // macOS ใช้ config เดียวกับ iOS (Firebase ถือเป็น Apple platform เดียวกัน)
+        // ใช้สำหรับรันทดสอบบน desktop; bundle id ของ macOS ตั้งให้ตรงกับ iOS แล้ว
+        return ios;
       case TargetPlatform.windows:
         throw UnsupportedError(
           'DefaultFirebaseOptions have not been configured for windows - '

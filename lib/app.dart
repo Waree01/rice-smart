@@ -24,7 +24,7 @@ class RiceSmartApp extends ConsumerWidget {
 
     // ใช้ MaterialApp.router เพื่อให้ go_router ควบคุมการนำทางทั้งหมด
     return MaterialApp.router(
-      title: 'RiceSmart - พัสดี',
+      title: 'RiceSmart - น้องข้าวหอม',
       debugShowCheckedModeBanner: false,
       // ธีมสว่างเป็นหลัก; ล็อก themeMode เป็น light (ธีมมืดมีไว้ก่อนแต่ยังไม่ใช้)
       theme: AppTheme.lightTheme,

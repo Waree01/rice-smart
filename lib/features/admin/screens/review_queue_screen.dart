@@ -6,14 +6,13 @@
 // ใช้ AdminBottomNav เป็นแถบนำทางด้านล่าง
 // ============================================================
 
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../models/review_sample.dart';
+import '../../../shared/widgets/storage_image.dart';
 import '../providers/admin_providers.dart';
 import '../widgets/admin_bottom_nav.dart';
 
@@ -149,7 +148,7 @@ class _QueueTile extends StatelessWidget {
   }
 }
 
-/// รูปย่อ: ใช้ไฟล์รูปจริงถ้ามี ไม่งั้นแสดงกล่องสีพร้อมไอคอนตามชนิด
+/// รูปย่อ: ใช้รูปจาก Storage ถ้ามี ไม่งั้นแสดงกล่องสีพร้อมไอคอนตามชนิด
 class _Thumb extends StatelessWidget {
   final ReviewSample sample;
   final Color fill;
@@ -165,18 +164,7 @@ class _Thumb extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final path = sample.imagePath;
-    if (path != null && File(path).existsSync()) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: Image.file(
-          File(path),
-          width: 40,
-          height: 40,
-          fit: BoxFit.cover,
-        ),
-      );
-    }
-    return Container(
+    final fallback = Container(
       width: 40,
       height: 40,
       decoration: BoxDecoration(
@@ -184,6 +172,16 @@ class _Thumb extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
       ),
       child: Icon(icon, color: ink, size: 20),
+    );
+    if (path == null) return fallback;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: StorageImage(
+        path: path,
+        width: 40,
+        height: 40,
+        placeholder: fallback,
+      ),
     );
   }
 }

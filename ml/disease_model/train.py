@@ -25,11 +25,23 @@ Two ways to feed the data:
      and writes it to ./data/rice_disease/<canonical_class>/*.jpg, then runs
      this script with USE_LOCAL_DATA=true. Streams from disk (no OOM).
 
-  2. HF mode — set USE_LOCAL_DATA=false to load sharmin3/Rice-Leaf-Disease
-     directly via the `datasets` library (loads decoded images into RAM;
-     ~4-5 GB for 7.4k images — prefer LOCAL mode on the free Colab tier).
+  2. HF mode (USE_LOCAL_DATA=false) — REMOVED: it loaded one in-domain dataset
+     only and so cannot produce the `other` class (see below). It exits with an
+     explanation.
 
-No HuggingFace auth required (public dataset).
+No HuggingFace auth required (public datasets).
+
+Out-of-distribution rejection (`other` class)
+---------------------------------------------
+CLASSES has a 6th, LAST entry `other` = "not a rice leaf". It is trained on
+negatives (generic photos + non-rice plant leaves + a cross-domain set, see
+fetch_negatives() below) so a dog photo no longer gets a confident in-domain
+label. Indices 0-4 are unchanged; labels.txt gains a 6th line `other`. The app's
+Dart `OodGate` rejects an image when argmax == other OR p(other) >= 0.30.
+LOCAL mode reads <LOCAL_DATA_DIR>/other/ like any other class folder; the
+companion notebook (section 3b) creates it, or set FETCH_NEGATIVES=true to let
+this script download it. HF mode (USE_LOCAL_DATA=false) cannot produce `other`
+and now exits with an explanation.
 """
 
 # %% Phase 0 — Imports + config
@@ -52,15 +64,17 @@ from PIL import Image
 # Constants — change these before re-running if needed
 # ---------------------------------------------------------------------------
 IMG_SIZE = 224
-# 5-class taxonomy. The first 4 are disease conditions; `healthy` (Paddy
-# Doctor's "normal") is the negative class. `healthy` MUST stay last so index
-# order matches disease_labels.txt readers.
+# 6-class taxonomy. The first 4 are disease conditions; `healthy` (Paddy
+# Doctor's "normal") stays at index 4 so the original indices 0-4 never move.
+# `other` ("not a rice leaf", the OOD/negative class) MUST stay LAST (index 5) so
+# index order matches disease_labels.txt readers and the Dart OodGate.
 CLASSES = [
     "rice_blast",
     "brown_spot",
     "bacterial_leaf_blight",
     "tungro",
     "healthy",
+    "other",
 ]
 BATCH_SIZE = 32
 EPOCHS_STAGE1 = 10   # head-only training
@@ -70,7 +84,7 @@ LEARNING_RATE_STAGE2 = 1e-5
 REPRESENTATIVE_SAMPLES = 200  # samples used for INT8 calibration
 
 # ---------------------------------------------------------------------------
-# Dataset class names → our canonical 5-class IDs.
+# Dataset class names → our canonical class IDs (5 in-domain + `other`).
 # Multiple source names can map to the same canonical class (e.g. a dataset
 # that splits blast into "Leaf Blast" + "Neck Blast" collapses to rice_blast).
 # Keys are normalised (lowercase, spaces/hyphens → underscores) before lookup.
@@ -97,6 +111,11 @@ CLASS_ALIASES: dict[str, str] = {
     # → healthy  ("normal" is Paddy Doctor's name for the healthy class)
     "healthy":                   "healthy",
     "normal":                    "healthy",
+    # → other  (negative class: photos that are NOT a rice leaf / NOT a rice pest)
+    "other":                     "other",
+    "not_rice":                  "other",
+    "background":                "other",
+    "negative":                  "other",
 }
 
 # ---------------------------------------------------------------------------
@@ -113,11 +132,9 @@ USE_LOCAL_DATA = os.environ.get("USE_LOCAL_DATA", "true").lower() == "true"
 LOCAL_DATA_DIR = Path(os.environ.get("LOCAL_DATA_DIR", "./data/rice_disease"))
 
 # ---------------------------------------------------------------------------
-# HF mode (USE_LOCAL_DATA=false): load a single dataset straight from the Hub.
-# Paddy Doctor carries all 5 canonical classes on its own, so it is the right
-# single-source fallback. Public, no auth. Loads decoded images into RAM —
-# prefer LOCAL mode on the free Colab tier. Phase 1 aborts if any of our 5
-# classes is missing.
+# HF mode (USE_LOCAL_DATA=false) is disabled: a single Hub dataset cannot supply
+# the `other` negative class. DATASET_NAME is kept only as the report label /
+# citation of the primary in-domain source.
 # ---------------------------------------------------------------------------
 DATASET_NAME = "anthony2261/paddy-disease-classification"
 
@@ -137,6 +154,256 @@ REPORT_PATH = Path(__file__).resolve().parent / "training_report.json"
 MIN_TEST_ACCURACY = 0.80        # abort threshold after Keras evaluation
 MAX_TFLITE_BYTES = 15 * 1024 * 1024   # 15 MB hard limit
 MAX_QUANTIZATION_DROP = 0.02    # allow up to 2 pp accuracy drop after INT8
+
+# ---------------------------------------------------------------------------
+# `other` (negative) class — OPT-IN download for LOCAL mode.
+#   FETCH_NEGATIVES=true python train.py   -> if LOCAL_DATA_DIR/other has fewer
+#   than NEG_MIN_TOTAL images, stream negatives from the Hub into it.
+# Same logic as section 3b of the companion notebook (keep the two in sync).
+# Sources: frgfm/imagenette (generic photos; Jeremy Howard / fast.ai),
+# mohanty/PlantVillage (non-rice leaves; Hughes & Salathe 2015), rice_pest = the 10 Zenodo rice-pest species (insect photos must be rejected in disease mode).
+# Budgets keep `other` about the size of one positive class. Edit freely.
+# ---------------------------------------------------------------------------
+FETCH_NEGATIVES = os.environ.get("FETCH_NEGATIVES", "false").lower() == "true"
+NEG_PER_SOURCE = {"imagenette": 1200, "plantvillage": 700, "rice_pest": 600}
+
+# Rice Pest Dataset (Zenodo DOI 10.5281/zenodo.8418217) ~66 MB — ใช้เป็น negative ของโมเดลโรค
+ZENODO_PEST_URL = "https://zenodo.org/api/records/8418217/files/Rice%20Pest%20Dataset.zip/content"
+NEG_CACHE_DIR = Path("data/_neg_cache")   # แคช zip/โฟลเดอร์ดิบ (อยู่นอกโฟลเดอร์คลาส)
+NEG_MIN_TOTAL = 300   # ต่ำกว่านี้ถือว่าโหลด negative ไม่สำเร็จ -> abort
+
+# แหล่ง negative ที่ stream ผ่าน datasets (ไม่ต้องโหลดทั้ง dataset):
+#   ชื่อแหล่ง -> (prefix ชื่อไฟล์, [(repo, config) ที่ลองตามลำดับ], required?)
+# If streaming a repo fails (e.g. a raw zip with no dataset card that `datasets` cannot parse),
+# fetch_negatives falls back to hf_folder_images(): snapshot_download + unzip + folder walk.
+_NEG_HF_SOURCES = {
+    # รูปทั่วไปที่ไม่ใช่ข้าว: imagenette (frgfm / leandrodevai) ; สำรองถ้า imagenette พังหมด: timm/oxford-iiit-pet (สัตว์เลี้ยงรวมหมา) + ethz/food101 (อาหาร)
+    # (leandrodevai มาก่อน: เป็น parquet ล้วน; frgfm ต้นฉบับใช้สคริปต์เก่าที่ datasets รุ่นใหม่ไม่รองรับ)
+    "imagenette":   ("imnet", [("leandrodevai/imagenette-320px-resplit", "320px"),
+                               ("frgfm/imagenette", "320px"),
+                               ("timm/oxford-iiit-pet", None),
+                               ("ethz/food101", None)], True),
+    "plantvillage": ("pv",    [("DScomp380/plant_village", None),              # ใบพืชที่ไม่ใช่ข้าว (Hughes & Salathe 2015) — mirror parquet มาก่อน
+                               ("mohanty/PlantVillage", "color")], False),    # ต้นฉบับใช้สคริปต์ + data.zip ~800MB (fallback เดินโฟลเดอร์)
+    "rice_leaf":    ("leaf",  [("sharmin3/Rice-Leaf-Disease", None)], False),  # ใบข้าวทุกคลาส -> other (ใช้ในโมเดลแมลง)
+}
+
+
+def hf_folder_images(repo: str, cfg: "str | None" = None, limit: "int | None" = None) -> list:
+    """Fallback เมื่อ datasets อ่าน repo ไม่ได้ (เช่น raw zip ไม่มี dataset card, หรือ repo แบบ script):
+    snapshot_download -> แตก *.zip ทุกไฟล์ลง data/_hf_raw/<repo>/<zip stem>/ (ข้ามถ้าแตกแล้ว)
+    -> คืน list[Path] ของรูป .jpg/.jpeg/.png ทั้งใน dir ที่แตกและ snapshot (ชื่อคลาส = path.parent.name)
+    ถ้าไม่เจอไฟล์รูปเลย -> อ่าน *.parquet ใน snapshot (ถ้าระบุ cfg เอาเฉพาะ path ที่มี cfg)
+    แล้วคืน list[bytes] ของรูปจากคอลัมน์ image (struct{bytes,path}) สูงสุด `limit` รูป (ค่าเริ่มต้น 2000)"""
+    import shutil, zipfile
+    from huggingface_hub import snapshot_download
+
+    kw = {"allow_patterns": [f"{cfg}/*", "*.zip", "*.json", "*.md", "*.py"]} if cfg else {}
+    root = Path(snapshot_download(repo_id=repo, repo_type="dataset", **kw))
+    raw = Path("data/_hf_raw") / repo.replace("/", "__")
+    dirs = [raw, root]
+    for zp in sorted(root.rglob("*.zip")):
+        dest = raw / zp.stem
+        if not dest.exists():
+            tmp = dest.with_name(dest.name + ".partial")
+            shutil.rmtree(tmp, ignore_errors=True)
+            with zipfile.ZipFile(zp) as z:
+                z.extractall(tmp)
+            tmp.rename(dest)
+    out, seen = [], set()
+    for base in dirs:
+        if not base.exists():
+            continue
+        for p in sorted(base.rglob("*")):
+            if (p.suffix.lower() in (".jpg", ".jpeg", ".png") and p.is_file()
+                    and not p.name.startswith(".") and "__MACOSX" not in p.parts):
+                key = p.resolve()
+                if key not in seen:
+                    seen.add(key)
+                    out.append(p)
+    if out:
+        return out
+
+    # ไม่มีไฟล์รูป -> repo เก็บรูปเป็น parquet (เช่น imagenette) : ดึง bytes จากคอลัมน์ image
+    import pyarrow.parquet as pq
+    limit = limit or 2000
+    files = [p for p in sorted(root.rglob("*.parquet"))
+             if not cfg or cfg in p.relative_to(root).as_posix()]
+    per_file = -(-limit // max(len(files), 1))          # โควตาต่อไฟล์ (ceil) กันได้แต่ไฟล์แรก
+    for p in files:
+        taken = 0
+        pf = pq.ParquetFile(p)
+        for batch in pf.iter_batches(batch_size=64):
+            names = batch.schema.names
+            col = "image" if "image" in names else next(
+                (n for n in names if str(batch.schema.field(n).type).startswith("struct")
+                 and "bytes" in [f.name for f in batch.schema.field(n).type]), None)
+            if col is None:
+                break
+            for v in batch.column(col).to_pylist()[:16]:  # สุ่มกระจาย: เอาไม่เกิน 16 แถวต่อ batch
+                b = v.get("bytes") if isinstance(v, dict) else None
+                if b:
+                    out.append(b)
+                    taken += 1
+                    if taken >= per_file or len(out) >= limit:
+                        break
+            if taken >= per_file or len(out) >= limit:
+                break
+        if len(out) >= limit:
+            break
+    return out
+
+
+def fetch_negatives(out_dir: Path, budgets: dict) -> int:
+    """ดาวน์โหลดรูป negative ('other') ลง out_dir (แฟลต) แล้วคืนจำนวนไฟล์ .jpg ทั้งหมดในโฟลเดอร์
+
+    budgets = {ชื่อแหล่ง: จำนวนรูป}; ชื่อที่รองรับ: imagenette | plantvillage | rice_leaf | rice_pest
+    ชื่อไฟล์: imnet_{i}.jpg / pv_{i}.jpg / leaf_{i}.jpg / pest_{i}.jpg (กันชนกันข้ามแหล่ง)
+    imagenette เป็นแหล่งบังคับ (ถ้าพังจะ raise); แหล่งอื่นพังแค่เตือนดัง ๆ แล้วข้าม
+    """
+    import random, urllib.request, zipfile
+    from datasets import load_dataset
+
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    def _save(img, name: str) -> bool:
+        """img = PIL image | dict {"bytes","path"} (HF Image) | bytes | Path/str"""
+        try:
+            import io
+            if isinstance(img, dict):
+                img = img.get("bytes") or img.get("path")
+            if isinstance(img, (bytes, bytearray)):
+                img = Image.open(io.BytesIO(img))
+            elif isinstance(img, (str, Path)):
+                img = Image.open(img)
+            img.convert("RGB").save(out_dir / name, format="JPEG", quality=92)
+            return True
+        except Exception:
+            return False
+
+    def _img_col(ex: dict):
+        """เลือกคอลัมน์รูป: 'image' ก่อน, ไม่มีก็คอลัมน์แรกที่เป็น PIL image หรือ dict ที่มี bytes"""
+        if "image" in ex:
+            return ex["image"]
+        for v in ex.values():
+            if hasattr(v, "convert") or (isinstance(v, dict) and v.get("bytes")):
+                return v
+        raise KeyError(f"ไม่พบคอลัมน์รูป ในคอลัมน์ {list(ex)}")
+
+    def _stream(mirrors, prefix: str, n: int) -> int:
+        def _via_datasets(repo, cfg, parquet):
+            if parquet:                                  # เลี่ยง dataset script: อ่านไฟล์ parquet ตรง ๆ
+                pat = f"hf://datasets/{repo}/{cfg}/*.parquet" if cfg else f"hf://datasets/{repo}/**/*.parquet"
+                ds = load_dataset("parquet", data_files=pat, split="train", streaming=True)
+            else:
+                args = (repo, cfg) if cfg else (repo,)
+                ds = load_dataset(*args, split="train", streaming=True)
+            ds = ds.shuffle(seed=42, buffer_size=2000).take(n)
+            got = 0
+            try:
+                for ex in ds:
+                    if _save(_img_col(ex), f"{prefix}_{got}.jpg"):
+                        got += 1
+            except Exception as e:
+                if not got:
+                    raise
+                print(f"  ⚠️ {repo}: stream หยุดกลางทาง ({type(e).__name__}: {e}) เก็บที่ได้ {got} รูป")
+            return got
+
+        def _via_folder(repo, cfg):
+            items = hf_folder_images(repo, cfg, limit=n)
+            random.Random(42).shuffle(items)
+            got = 0
+            for it in items:
+                if got >= n:
+                    break
+                if _save(it, f"{prefix}_{got}.jpg"):
+                    got += 1
+            return got
+
+        last_err = None
+        for repo, cfg in mirrors:
+            for tag, fn in (("a: datasets", lambda: _via_datasets(repo, cfg, False)),
+                            ("b: parquet", lambda: _via_datasets(repo, cfg, True)),
+                            ("c: folder", lambda: _via_folder(repo, cfg))):
+                try:
+                    got = fn()
+                except Exception as e:                  # วิธีนี้พัง -> ลองวิธีถัดไป / mirror ถัดไป
+                    last_err = e
+                    print(f"  ⚠️ {repo} [{tag}]: {type(e).__name__}: {e}")
+                    continue
+                if got:
+                    print(f"  ✓ {repo} สำเร็จด้วยวิธี ({tag}) ได้ {got} รูป")
+                    return got
+                last_err = RuntimeError(f"{repo} [{tag}] คืน 0 รูป")
+                print(f"  ⚠️ {last_err}")
+        raise RuntimeError(f"ทุก mirror ล้มเหลว: {last_err}")
+
+    def _from_pest_zip(n: int) -> int:
+        raw = NEG_CACHE_DIR / "rice_pest_raw"
+        if not raw.exists():
+            print("  ดาวน์โหลด Rice Pest Dataset จาก Zenodo (~66 MB, ไม่ต้อง login)...")
+            NEG_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+            zp = NEG_CACHE_DIR / "rice_pest.zip"
+            urllib.request.urlretrieve(ZENODO_PEST_URL, zp)
+            with zipfile.ZipFile(zp) as z:
+                z.extractall(raw)
+            for sub in list(raw.rglob("*.zip")):         # เผื่อมี .zip ซ้อนข้างใน
+                try:
+                    with zipfile.ZipFile(sub) as z:
+                        z.extractall(sub.parent / sub.stem)
+                except Exception:
+                    pass
+        by_dir: dict = {}
+        for p in sorted(raw.rglob("*")):
+            if p.suffix.lower() in (".jpg", ".jpeg", ".png"):
+                by_dir.setdefault(p.parent, []).append(p)
+        rnd = random.Random(42)
+        for v in by_dir.values():
+            rnd.shuffle(v)
+        got, order = 0, sorted(by_dir)                   # round-robin ทุกโฟลเดอร์สปีชีส์ให้ครบทั้ง 10 ชนิด
+        print(f"  พบ {len(order)} โฟลเดอร์สปีชีส์")
+        while got < n and any(by_dir.values()):
+            for d in order:
+                if got >= n:
+                    break
+                if by_dir[d]:
+                    try:
+                        if _save(Image.open(by_dir[d].pop()), f"pest_{got}.jpg"):
+                            got += 1
+                    except Exception:
+                        pass
+        return got
+
+    stats: dict = {}
+    for name, n in budgets.items():
+        if not n:
+            continue
+        print(f"### negative: {name} (เป้า {n} รูป)")
+        try:
+            if name in _NEG_HF_SOURCES:
+                prefix, mirrors, _req = _NEG_HF_SOURCES[name]
+                stats[name] = _stream(mirrors, prefix, n)
+            elif name == "rice_pest":
+                stats[name] = _from_pest_zip(n)
+            else:
+                raise ValueError(f"ไม่รู้จักแหล่ง negative: {name}")
+        except Exception as e:
+            if name == "imagenette" or isinstance(e, ValueError):
+                raise
+            print(f"  ⚠️⚠️ คำเตือนดัง: ข้ามแหล่ง '{name}' ({type(e).__name__}: {e}) — other จะมีความหลากหลายน้อยลง")
+            stats[name] = 0
+        print(f"  -> ได้ {stats[name]} รูป")
+    print("สรุปต่อแหล่ง:", stats)
+    return len(list(out_dir.glob("*.jpg")))
+
+
+NEG_HINT = (
+    "The `other` (not-rice leaf) class needs negative images in "
+    "<LOCAL_DATA_DIR>/other/ (>= " + str(NEG_MIN_TOTAL) + "). Run section 3b of the companion "
+    "notebook, or re-run with FETCH_NEGATIVES=true to download them (needs `pip install datasets`)."
+)
 
 print("=" * 60)
 print("RiceSmart Disease Model — Training Pipeline")
@@ -208,6 +475,8 @@ def _check_class_coverage(dataset_classes: list[str]) -> dict[str, list[str]]:
             print(f"  [{i}] {c}")
         print()
         print("RESOLUTION:")
+        if "other" in missing:
+            print(f"  {NEG_HINT}")
         print(f"  {FALLBACK_DATASET_HINT}")
         print("=" * 60)
         sys.exit(1)
@@ -222,6 +491,18 @@ if USE_LOCAL_DATA:
         print(f"ERROR: LOCAL_DATA_DIR '{LOCAL_DATA_DIR}' does not exist.")
         print(f"  {FALLBACK_DATASET_HINT}")
         sys.exit(1)
+
+
+    # Phase 1b (opt-in): fetch the `other` negatives when asked and not yet present.
+    other_dir = LOCAL_DATA_DIR / "other"
+    n_other_have = (sum(1 for q in other_dir.glob("*") if q.suffix.lower() in (".jpg", ".jpeg", ".png"))
+                    if other_dir.exists() else 0)
+    if FETCH_NEGATIVES and n_other_have < NEG_MIN_TOTAL:
+        print(f"\n### Phase 1b — fetching `other` negatives into {other_dir} (have {n_other_have})")
+        n_other_have = fetch_negatives(other_dir, NEG_PER_SOURCE)
+        print(f"  `other` now has {n_other_have} images")
+    elif FETCH_NEGATIVES:
+        print(f"FETCH_NEGATIVES=true but {other_dir} already has {n_other_have} images — skipping download")
 
     # Discover subdirectories as classes
     found_dirs = sorted([d.name for d in LOCAL_DATA_DIR.iterdir() if d.is_dir()])
@@ -265,54 +546,23 @@ if USE_LOCAL_DATA:
     if dropped_count:
         print(f"  (dropped {dropped_count} images from out-of-scope directories)")
 
+    n_other_samples = sum(1 for _, i in all_samples if i == CLASSES.index("other"))
+    if n_other_samples < NEG_MIN_TOTAL:
+        print(f"ABORT: `other` has only {n_other_samples} images (< {NEG_MIN_TOTAL}).")
+        print(f"  {NEG_HINT}")
+        sys.exit(1)
+
     random.shuffle(all_samples)
-    hf_dataset = None  # not used in local mode
+    hf_dataset = None  # (HF mode removed — see the else branch below)
 
 else:
-    print(f"Mode: HuggingFace fallback — {DATASET_NAME}")
-    print()
-    print("NOTE: Subh775/Rice-Disease-Classification-Dataset has Apache-2.0 license")
-    print("      but only 4 classes. Phase 1 will abort if any of our 5 required")
-    print("      classes are missing. Consider switching to the Mendeley dataset.")
-    print()
-
-    try:
-        from datasets import load_dataset
-    except ImportError:
-        print("ERROR: 'datasets' package not installed. Run: pip install -r requirements.txt")
-        sys.exit(1)
-
-    print(f"Loading '{DATASET_NAME}' from HuggingFace Hub …")
-    hf_dataset = load_dataset(DATASET_NAME)
-
-    print("\nDataset info:")
-    print(f"  Splits: {list(hf_dataset.keys())}")
-    first_split = list(hf_dataset.keys())[0]
-    features = hf_dataset[first_split].features
-    print(f"  Features: {features}")
-
-    # Extract class names from the label feature
-    label_feature = features.get("label") or features.get("labels")
-    if label_feature is None or not hasattr(label_feature, "names"):
-        print("ERROR: Cannot determine class names from dataset features.")
-        print(f"  Features found: {features}")
-        sys.exit(1)
-
-    dataset_classes = label_feature.names
-    print(f"  Dataset classes ({len(dataset_classes)}): {dataset_classes}")
-
-    # canonical_to_raws: {our_class: [raw_hf_class_names]}
-    canonical_to_raws = _check_class_coverage(dataset_classes)
-
-    # Build hf_label_int → our CLASSES index (or None to drop)
-    hf_label_to_our_idx: dict[int, int] = {}
-    for our_class, raw_names in canonical_to_raws.items():
-        our_idx = CLASSES.index(our_class)
-        for raw in raw_names:
-            hf_idx = dataset_classes.index(raw)
-            hf_label_to_our_idx[hf_idx] = our_idx
-
-    all_samples = None  # used only in local mode
+    print("ERROR: HF mode (USE_LOCAL_DATA=false) is no longer supported.")
+    print("  It loads ONE in-domain dataset only, so it cannot produce the 6th class")
+    print("  `other` (the negative/OOD class the Dart OodGate relies on).")
+    print("  Use LOCAL mode instead: run the companion notebook (section 3b) to export")
+    print("  data incl. other/, or run  FETCH_NEGATIVES=true python train.py  with your")
+    print("  in-domain images already under LOCAL_DATA_DIR/<class>/.")
+    sys.exit(1)
 
 
 # %% Phase 2 — Preprocess + split
@@ -367,57 +617,6 @@ if USE_LOCAL_DATA:
     val_ds_raw = full_ds.skip(n_train).take(n_val)
     test_ds_raw = full_ds.skip(n_train + n_val)
 
-else:
-    # HuggingFace dataset path — use hf_label_to_our_idx built in Phase 1
-    def hf_row_to_tensor(example):
-        ds_label = int(example["label"])
-        if ds_label not in hf_label_to_our_idx:
-            return None  # drop out-of-scope classes
-        our_label = hf_label_to_our_idx[ds_label]
-        img = decode_pil_image(example["image"])  # raw [0,255]; normalised in model
-        return img, our_label
-
-    def build_split_ds(split_name: str):
-        split = hf_dataset[split_name]
-        imgs, lbls = [], []
-        for row in split:
-            result = hf_row_to_tensor(row)
-            if result is None:
-                continue
-            imgs.append(result[0])
-            lbls.append(result[1])
-        imgs_arr = np.array(imgs, dtype=np.float32)
-        lbls_arr = np.array(lbls, dtype=np.int32)
-        return tf.data.Dataset.from_tensor_slices((imgs_arr, lbls_arr))
-
-    splits = list(hf_dataset.keys())
-    if "train" in splits and "test" in splits:
-        train_val_ds_raw = build_split_ds("train")
-        test_ds_raw = build_split_ds("test")
-        n_train_val = sum(1 for _ in train_val_ds_raw)
-        n_val = int(n_train_val * 0.125)  # ~10% of total
-        n_train = n_train_val - n_val
-        train_ds_raw = train_val_ds_raw.take(n_train)
-        val_ds_raw = train_val_ds_raw.skip(n_train)
-        n_test = sum(1 for _ in test_ds_raw)
-    elif "train" in splits and "validation" in splits:
-        train_ds_raw = build_split_ds("train")
-        val_ds_raw = build_split_ds("validation")
-        test_ds_raw = build_split_ds("test") if "test" in splits else val_ds_raw
-        n_train = sum(1 for _ in train_ds_raw)
-        n_val = sum(1 for _ in val_ds_raw)
-        n_test = sum(1 for _ in test_ds_raw)
-    else:
-        # Single split — do 80/10/10 manually
-        full_ds_hf = build_split_ds(splits[0])
-        total = sum(1 for _ in full_ds_hf)
-        n_train = int(total * 0.80)
-        n_val = int(total * 0.10)
-        n_test = total - n_train - n_val
-        full_ds_hf = full_ds_hf.shuffle(buffer_size=total, seed=42)
-        train_ds_raw = full_ds_hf.take(n_train)
-        val_ds_raw = full_ds_hf.skip(n_train).take(n_val)
-        test_ds_raw = full_ds_hf.skip(n_train + n_val)
 
 # Count per-class in each split and print summary
 def count_classes(ds, name: str):
@@ -590,9 +789,24 @@ print("Confusion matrix (rows=true, cols=pred):")
 print(f"Classes: {CLASSES}")
 print(cm)
 
+# OOD metrics — how well the model rejects non-domain images (the app rejects
+# when p(other) >= 0.30; argmax == other is the stricter proxy measured here).
+other_idx = CLASSES.index("other")
+yt_arr, yp_arr = np.array(y_true), np.array(y_pred)
+is_other = yt_arr == other_idx
+if not is_other.any():
+    print("ABORT: no `other` images in the test split — cannot measure OOD rejection.")
+    sys.exit(1)
+other_recall = float((yp_arr[is_other] == other_idx).mean())          # true other -> predicted other
+false_reject_rate = float((yp_arr[~is_other] == other_idx).mean())    # true in-domain -> predicted other
+in_domain_accuracy = float((yp_arr[~is_other] == yt_arr[~is_other]).mean())  # 5 original classes only
+print(f"\nOOD other_recall      : {other_recall:.4f}")
+print(f"OOD false_reject_rate : {false_reject_rate:.4f}")
+print(f"In-domain accuracy    : {in_domain_accuracy:.4f}")
+
 # Save metrics
 training_report = {
-    "version": "1.0.0",
+    "version": "1.1.0",
     "dataset": DATASET_NAME if not USE_LOCAL_DATA else str(LOCAL_DATA_DIR),
     "architecture": "MobileNetV2",
     "img_size": IMG_SIZE,
@@ -601,6 +815,10 @@ training_report = {
     "test_loss_keras": float(test_loss),
     "per_class_metrics": report_dict,
     "confusion_matrix": cm.tolist(),
+    "ood_other_recall": other_recall,
+    "ood_false_reject_rate": false_reject_rate,
+    "in_domain_accuracy": in_domain_accuracy,
+    "ood_negative_sources": ["frgfm/imagenette (320px)", "mohanty/PlantVillage (color)", "Zenodo 10.5281/zenodo.8418217 (Rice Pest Dataset)"],
     "train_samples": n_train_actual,
     "val_samples": n_val_actual,
     "test_samples": n_test_actual,
@@ -734,6 +952,10 @@ print("=" * 60)
 print(f"  Model:  assets/models/rice_disease.tflite ({size_mb:.1f} MB)")
 print(f"  Labels: assets/models/disease_labels.txt ({len(CLASSES)} classes)")
 print(f"  Test accuracy: {test_acc:.4f} (Keras) / {tflite_acc:.4f} (TFLite)")
+print()
+print(f"Labels now end with `other` (index {CLASSES.index('other')}): the Dart OodGate treats a label named")
+print("`other` as \"not a rice leaf\" and rejects when argmax == other or p(other) >= 0.30.")
+print("Check training_report.json: ood_other_recall, ood_false_reject_rate, in_domain_accuracy.")
 print()
 print("Next steps:")
 print("  git add assets/models/rice_disease.tflite \\")

@@ -2,8 +2,8 @@
 // chatbot_providers.dart
 // ------------------------------------------------------------
 // ไฟล์นี้ทำอะไร: Riverpod providers และ ChatbotController ของแชตบอต "พัสดี" (Pasadee)
-// เก็บประวัติแชต สถานะการตั้งค่า (LLM ที่เลือก, อ่านออกเสียง, backend ของ embedding, RAG พร้อมหรือยัง)
-// และประสานงาน LlmGateway (เรียกหลายเจ้า LLM) กับ RagService (ดึงความรู้เสริม) เพื่อสร้างคำตอบ
+// เก็บประวัติแชต สถานะการตั้งค่า (อ่านออกเสียง, backend ของ embedding, RAG พร้อมหรือยัง)
+// และประสานงาน LlmGateway (เรียก Typhoon) กับ RagService (ดึงความรู้เสริม) เพื่อสร้างคำตอบ
 // ถูกใช้โดย chatbot_screen.dart และ benchmark_screen.dart
 // ============================================================
 
@@ -14,20 +14,29 @@ import 'package:uuid/uuid.dart';
 import '../../../config/env.dart';
 import '../../../core/services/embedding_service.dart';
 import '../../../core/services/llm_gateway.dart';
+import '../../../core/services/pasadee_proxy.dart';
 import '../../../core/services/rag_service.dart';
 import '../../../models/chat_message.dart';
 import '../../../models/farmer_profile.dart';
 import '../../profile/providers/profile_providers.dart';
 
+/// Cloud Functions proxy that holds the LLM/embedding keys server-side.
+/// ตัวกลางเรียก Cloud Functions (คีย์อยู่ที่เซิร์ฟเวอร์ ไม่อยู่ในแอป)
+final pasadeeProxyProvider =
+    Provider<PasadeeProxy>((ref) => CloudFunctionsPasadeeProxy());
+
 /// Shared singleton — wraps Dio + provider adapters.
-/// LlmGateway คือประตูกลางที่ส่งคำถามไปยัง LLM หลายเจ้า และสลับ/fallback ให้อัตโนมัติ
-final llmGatewayProvider = Provider<LlmGateway>((ref) => LlmGateway());
+/// LlmGateway คือประตูกลางที่ส่งคำถามไปยัง Typhoon (LLM ภาษาไทย)
+final llmGatewayProvider = Provider<LlmGateway>(
+  (ref) => LlmGateway(proxy: ref.watch(pasadeeProxyProvider)),
+);
 
 /// Embedding + RAG singletons.
 /// Embedding แปลงข้อความเป็นเวกเตอร์ ใช้ค้นหาเอกสารที่เกี่ยวข้อง
 /// (RAG = Retrieval-Augmented Generation: ค้นความรู้มาแนบ prompt ก่อนถามโมเดล)
-final embeddingServiceProvider =
-    Provider<EmbeddingService>((ref) => EmbeddingService());
+final embeddingServiceProvider = Provider<EmbeddingService>(
+  (ref) => EmbeddingService(proxy: ref.watch(pasadeeProxyProvider)),
+);
 
 /// RagService ใช้ embedder ที่เลือกไว้สร้างดัชนีและค้นเอกสารความรู้เกษตร
 final ragServiceProvider = Provider<RagService>(
@@ -39,11 +48,6 @@ final ragServiceProvider = Provider<RagService>(
 /// Whether Pasadee should speak replies aloud (TTS).
 /// ค่าเริ่มต้นปิดไว้ ผู้ใช้เปิดได้จากไอคอนลำโพงบน AppBar ของหน้าแชต
 final autoSpeakProvider = StateProvider<bool>((ref) => false);
-
-/// UI-selected LLM provider. Persisted separately by the settings
-/// controller; this provider is just the live state.
-/// ค่าเริ่มต้นคือ typhoon (โมเดลภาษาไทย); gateway จะ fallback ไปเจ้าอื่นหากเจ้านี้ล้มเหลว
-final preferredLlmProvider = StateProvider<String>((ref) => 'typhoon');
 
 /// UI-selected embedding backend (for RAG thesis comparison).
 final embeddingBackendProvider =
@@ -70,9 +74,11 @@ class ChatbotController extends StateNotifier<List<ChatMessage>> {
         id: 'greeting',
         role: ChatRole.assistant,
         content:
-            'สวัสดีครับ! ผมพัสดี ชาวนาผู้ช่วยของคุณ 🌾\nถามเรื่องการปลูกข้าว โรคข้าว ศัตรูพืช หรือวางแผนตามสภาพอากาศได้เลยครับ',
+            'สวัสดีค่ะ หนูชื่อน้องข้าวหอม ชาวนาเสมือนประจำแอป RiceSmart 🌾\n'
+            'มีเรื่องข้าวอะไรสงสัย ถามได้เลยค่ะ ไม่ว่าจะเป็นการปลูกข้าว โรคข้าว '
+            'แมลงศัตรูพืช ปุ๋ย การให้น้ำ หรือวางแผนตามสภาพอากาศ',
         timestamp: DateTime.now(),
-        provider: 'pasadee',
+        // ไม่ระบุ provider เพื่อไม่ให้ขึ้นป้าย "via ..." ใต้คำทักทาย
       );
 
   /// Append a user turn and request a Pasadee reply.
@@ -100,8 +106,7 @@ class ChatbotController extends StateNotifier<List<ChatMessage>> {
     state = [...state, userMsg, loadingMsg];
 
     try {
-      // อ่านค่าตั้งค่าปัจจุบัน: LLM ที่เลือก และโปรไฟล์ชาวนา (ใช้ปรับคำตอบให้ตรงบริบท)
-      final preferred = _ref.read(preferredLlmProvider);
+      // อ่านโปรไฟล์ชาวนา (ใช้ปรับคำตอบให้ตรงบริบท)
       final profile = _ref.read(profileControllerProvider);
       // History = state minus greeting, just-added user turn, and the
       // loading placeholder we're about to fill.
@@ -120,7 +125,6 @@ class ChatbotController extends StateNotifier<List<ChatMessage>> {
       final suffix = await _buildSystemPromptSuffix(trimmed, profile);
       final response = await _gateway.sendMessage(
         userMessage: trimmed,
-        preferredProvider: preferred,
         apiKeys: Env.providerKeys,
         history: history,
         systemPromptSuffix: suffix,
@@ -174,7 +178,7 @@ class ChatbotController extends StateNotifier<List<ChatMessage>> {
       parts.add(buf.toString());
     }
 
-    // ส่วนที่ 2: ถ้า RAG สร้างดัชนีแล้ว ให้ค้นความรู้ที่เกี่ยวกับคำถามมาแนบ
+    // ส่วนที่ 2: ถ้า RAG สร้างดัชนีแล้ว (คีย์ในเครื่องเป็นเพียง override ของนักพัฒนา ไม่ใช่เงื่อนไข) ให้ค้นความรู้ที่เกี่ยวกับคำถามมาแนบ
     if (_rag.isIndexed) {
       final apiKey = _embeddingApiKey(_rag.activeBackend);
       final suffix = await _rag.buildPromptSuffix(query: query, apiKey: apiKey);
@@ -185,7 +189,7 @@ class ChatbotController extends StateNotifier<List<ChatMessage>> {
     return parts.join('\n\n');
   }
 
-  /// เลือก API key ให้ตรงกับ backend ของ embedding ที่ใช้อยู่ (WangchanBERTa ผ่าน HuggingFace หรือ OpenAI)
+  /// คีย์ override ของนักพัฒนา (ว่าง = เรียกผ่านเซิร์ฟเวอร์) ให้ตรงกับ backend ของ embedding ที่ใช้อยู่ (WangchanBERTa ผ่าน HuggingFace หรือ OpenAI)
   String _embeddingApiKey(EmbeddingBackend backend) {
     switch (backend) {
       case EmbeddingBackend.wangchanberta:
@@ -196,14 +200,14 @@ class ChatbotController extends StateNotifier<List<ChatMessage>> {
   }
 
   /// แปลงข้อผิดพลาดดิบเป็นข้อความภาษาไทยที่ชาวนาอ่านเข้าใจ
-  /// (กรณีทุก LLM ใช้ไม่ได้ มักเกิดจากไม่ได้ตั้ง API key หรือไม่มีอินเทอร์เน็ต)
+  /// (กรณี LLM ใช้ไม่ได้ มักเกิดจากไม่มีอินเทอร์เน็ตหรือเซิร์ฟเวอร์ขัดข้อง)
   String _friendlyError(Object e) {
     final raw = e.toString();
-    if (raw.contains('ทุก LLM') || raw.contains('LlmGatewayException')) {
-      return 'ขออภัยครับ ตอนนี้พัสดีติดต่อเครื่องช่วยคิดไม่ได้ กรุณาตั้งค่า API key ในไฟล์ .env '
-          'หรือลองใหม่อีกครั้งหลังจากเช็คสัญญาณอินเทอร์เน็ต';
+    if (raw.contains('LlmGatewayException')) {
+      return 'ขออภัยค่ะ ตอนนี้น้องข้าวหอมติดต่อเครื่องช่วยคิดไม่ได้ '
+          'กรุณาลองใหม่อีกครั้งหลังจากเช็คสัญญาณอินเทอร์เน็ต';
     }
-    return 'ขออภัยครับ เกิดข้อผิดพลาด: $raw';
+    return 'ขออภัยค่ะ เกิดข้อผิดพลาด: $raw';
   }
 
   /// Wipe history back to the greeting.

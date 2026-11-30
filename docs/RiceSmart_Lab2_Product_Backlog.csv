@@ -1,0 +1,21 @@
+﻿Priority,ID,User Story (สรุป),Role,Story Points (1-13),Status,Sprint
+High,US-04,ถ่ายภาพใบข้าวแล้ววินิจฉัยโรคบนเครื่อง (On-device Diagnosis),Farmer,8,Done,Sprint 1
+High,US-05,แสดงผลวินิจฉัย ค่าความมั่นใจ และคำแนะนำภาษาไทย,Farmer,5,Done,Sprint 1
+High,US-06,ระบุชนิดแมลงศัตรูพืชจากภาพ (Pest Identification),Farmer,8,Done,Sprint 1
+High,US-01,สมัครสมาชิก / เข้าสู่ระบบ (Firebase Auth),Farmer,3,Done,Sprint 2
+High,US-03,ตั้งค่าโปรไฟล์และตำแหน่งแปลงนา (Profile),Farmer,3,Done,Sprint 2
+High,US-09,ถามผู้ช่วยพัสดีภาษาไทย (Pasadee Chatbot),Farmer,8,Done,Sprint 2
+High,US-19,ยืนยันและกระจายแจ้งเตือนการระบาด (Broadcast Alert),Admin,8,Done,Sprint 3
+High,US-11,รับ Push Notification แจ้งเตือนการระบาด,Farmer,5,Done,Sprint 3
+Medium,US-08,ประวัติการวินิจฉัย ดู / แก้ไข / ลบ (History),Farmer,3,Done,Sprint 2
+Medium,US-07,แจ้งเมื่อภาพไม่ชัดหรือโมเดลไม่มั่นใจ (Low-confidence Guard),Farmer,3,Done,Sprint 2
+Medium,US-18,แผนที่คลัสเตอร์การระบาด (Outbreak Map),Admin,5,Done,Sprint 3
+Medium,US-14,เก็บพิกัดแปลงนาจริงไว้ในเครื่อง (Location Privacy),Farmer,3,Done,Sprint 3
+Medium,US-15,เข้าสู่ระบบแอดมินและเมนูจัดการ (Admin Login),Admin,3,Done,Sprint 3
+Medium,US-16,คิวตรวจสอบ / ติดป้ายภาพความเชื่อมั่นต่ำ (Review Queue),Admin,8,Done,Sprint 4
+Medium,US-17,ชุดข้อมูลฝึกโมเดลและสัดส่วนคลาส (Training Dataset),Admin,5,Done,Sprint 4
+Medium,US-13,ชุมชน: โพสต์ ไลก์ คอมเมนต์ (Community Feed),Farmer,8,Done,Sprint 4
+Medium,US-12,รายการแจ้งเตือนและแผนที่การระบาดรอบตัว (Alert List),Farmer,5,Done,Sprint 4
+Low,US-20,จัดการบัญชีผู้ใช้ ระงับ / ให้สิทธิ์แอดมิน (User Management),Admin,5,Done,Sprint 4
+Low,US-10,ถามพัสดีต่อจากผลวินิจฉัย / ส่งภาพให้พัสดี,Farmer,5,Done,Sprint 5
+Low,US-02,ลืมรหัสผ่าน / รีเซ็ตผ่านอีเมล (Forgot Password),Farmer,2,Done,Sprint 5

@@ -1,124 +1,55 @@
 // ============================================================
 // user_directory_service.dart
 // ------------------------------------------------------------
-// ไฟล์นี้ทำอะไร: ที่เก็บข้อมูล "ไดเรกทอรีผู้ใช้" ในเครื่อง สำหรับหน้าจอจัดการผู้ใช้ของแอดมิน
-// เก็บเป็น JSON ใน SharedPreferences (เวอร์ชันเดโม) พร้อมข้อมูลตัวอย่างให้หน้าจอไม่ว่างเปล่า
-// มีฟังก์ชันระงับ/คืนสถานะบัญชี ให้/ถอนสิทธิ์แอดมิน และเพิ่มแอดมินใหม่
-// ถ้ามี backend จริงภายหลังสามารถเปลี่ยนชั้นเก็บข้อมูลโดยคง API เดิมได้
+// ไฟล์นี้ทำอะไร: "ไดเรกทอรีผู้ใช้" สำหรับหน้าจอจัดการผู้ใช้ของแอดมิน อ่านจาก Firestore users
+//   ระงับ/คืนสถานะบัญชีด้วยการเขียน users/{uid}.status และให้/ถอนสิทธิ์แอดมินผ่าน callable setAdminRole
+//   (Cloud Function ตั้ง custom claim) ไม่มีการเพิ่มแอดมินใหม่ — ต้องเลื่อนขั้นบัญชีที่มีอยู่แล้วเท่านั้น
 // ============================================================
-import 'dart:convert';
-
-import 'package:logger/logger.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:uuid/uuid.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 
 import '../../models/app_user.dart';
 
-/// Local store for the admin user directory (screen 10).
+/// Admin view of the `users` collection.
 ///
-/// SharedPreferences-backed for the demo; seeded with a handful of
-/// representative accounts so the screen isn't empty on first run.
+/// Reads and the status write are enforced by the Firestore rules (admin
+/// only); role changes go through the `setAdminRole` callable.
 /// บริการจัดการรายชื่อผู้ใช้ (AppUser) สำหรับแอดมิน
 class UserDirectoryService {
-  UserDirectoryService({Logger? logger}) : _logger = logger ?? Logger();
+  UserDirectoryService({
+    FirebaseFirestore? firestore,
+    Future<void> Function(String uid, bool admin)? setAdminRole,
+  })  : _firestoreOverride = firestore,
+        _setAdminRole = setAdminRole;
 
-  final Logger _logger;
+  final FirebaseFirestore? _firestoreOverride;
+  final Future<void> Function(String uid, bool admin)? _setAdminRole;
 
-  /// ตัวสร้างรหัสสุ่ม (UUID v4) ให้ผู้ใช้ที่เพิ่มใหม่
-  static const _uuid = Uuid();
+  FirebaseFirestore get _db => _firestoreOverride ?? FirebaseFirestore.instance;
 
-  /// คีย์ที่เก็บรายชื่อผู้ใช้ใน SharedPreferences
-  static const _key = 'user_directory_v1';
+  CollectionReference<Map<String, dynamic>> get _users =>
+      _db.collection('users');
 
-  /// ผู้ใช้ทั้งหมดในไดเรกทอรี
-  Future<List<AppUser>> all() async => _loadAll();
+  /// All accounts ordered by display name (live).
+  Stream<List<AppUser>> watchAll() =>
+      _users.orderBy('displayName').snapshots().map(
+            (s) => s.docs
+                .map((d) => AppUser.fromFirestore(d.id, d.data()))
+                .toList(),
+          );
 
   /// Suspend / reactivate an account.
-  /// (ถ้าไม่พบ id จะไม่ทำอะไร)
-  Future<void> setStatus(String id, UserStatus status) async {
-    final all = await _loadAll();
-    final idx = all.indexWhere((u) => u.id == id);
-    if (idx == -1) return;
-    all[idx] = all[idx].copyWith(status: status);
-    await _saveAll(all);
-  }
+  Future<void> setStatus(String uid, UserStatus status) =>
+      _users.doc(uid).update({'status': status.name});
 
-  /// Grant / revoke admin rights.
-  /// (เปลี่ยนบทบาทของผู้ใช้ตาม id)
-  Future<void> setRole(String id, UserRole role) async {
-    final all = await _loadAll();
-    final idx = all.indexWhere((u) => u.id == id);
-    if (idx == -1) return;
-    all[idx] = all[idx].copyWith(role: role);
-    await _saveAll(all);
-  }
-
-  /// เพิ่มผู้ดูแลระบบคนใหม่ไว้บนสุดของรายการ
-  Future<AppUser> addAdmin(String name, {String? provinceTh}) async {
-    final user = AppUser(
-      id: _uuid.v4(),
-      name: name,
-      provinceTh: provinceTh,
-      role: UserRole.admin,
-    );
-    final all = await _loadAll();
-    all.insert(0, user);
-    await _saveAll(all);
-    return user;
-  }
-
-  /// Seed the demo directory once. No-op if it already has data.
-  /// (ข้อมูลตัวอย่างมีทั้งผู้ใช้ทั่วไป แอดมิน และบัญชีที่ถูกระงับ เพื่อโชว์ในเดโม)
-  Future<void> seedIfEmpty() async {
-    final existing = await _loadAll();
-    if (existing.isNotEmpty) return;
-    final seed = <AppUser>[
-      const AppUser(id: 'u_somchai', name: 'ลุงสมชาย', provinceTh: 'ปทุมธานี'),
-      const AppUser(id: 'u_malee', name: 'ป้ามาลี', provinceTh: 'สุพรรณบุรี'),
-      const AppUser(
-        id: 'u_wittaya',
-        name: 'วิทยา (จนท.)',
-        provinceTh: 'ปทุมธานี',
-        role: UserRole.admin,
-        labelCount: 320,
-      ),
-      const AppUser(
-        id: 'u_noknoi',
-        name: 'นกน้อย',
-        provinceTh: 'อยุธยา',
-        status: UserStatus.suspended,
-      ),
-    ];
-    await _saveAll(seed);
-    _logger.i('Seeded ${seed.length} demo users');
-  }
-
-  /// ล้างรายชื่อผู้ใช้ทั้งหมด
-  Future<void> clear() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_key);
-  }
-
-  /// อ่านและแปลง JSON เป็นรายการผู้ใช้ ถ้าข้อมูลเสียจะเริ่มใหม่เป็นรายการว่าง
-  Future<List<AppUser>> _loadAll() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_key);
-    if (raw == null) return [];
-    try {
-      final list = json.decode(raw) as List<dynamic>;
-      return list.cast<Map<String, dynamic>>().map(AppUser.fromJson).toList();
-    } catch (e) {
-      _logger.w('User directory parse failed; starting fresh', error: e);
-      return [];
-    }
-  }
-
-  /// เขียนรายชื่อผู้ใช้ทั้งหมดกลับลง SharedPreferences เป็น JSON
-  Future<void> _saveAll(List<AppUser> users) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-      _key,
-      json.encode(users.map((u) => u.toJson()).toList()),
-    );
+  /// Grant / revoke admin rights through the `setAdminRole` callable.
+  /// Throws [FirebaseFunctionsException] on failure (e.g. permission-denied).
+  Future<void> setRole(String uid, UserRole role) {
+    final admin = role == UserRole.admin;
+    final custom = _setAdminRole;
+    if (custom != null) return custom(uid, admin);
+    return FirebaseFunctions.instanceFor(region: 'asia-southeast1')
+        .httpsCallable('setAdminRole')
+        .call<dynamic>({'uid': uid, 'admin': admin});
   }
 }

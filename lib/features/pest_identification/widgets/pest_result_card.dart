@@ -2,7 +2,7 @@
 // pest_result_card.dart
 // ------------------------------------------------------------
 // ไฟล์นี้ทำอะไร: Widget การ์ดแสดงผลระบุศัตรูพืช: รูปที่ถ่าย ชื่อไทย/อังกฤษ ค่าความมั่นใจ
-//   ป้ายระดับ (ปลอดภัย/เฝ้าระวัง) คำแนะนำ และความเห็นที่สองจากคลาวด์
+//   ป้ายระดับ (ปลอดภัย/เฝ้าระวัง) และคำแนะนำ (วิเคราะห์บนเครื่องเท่านั้น)
 //   พร้อมปุ่มถ่ายใหม่และปุ่มถามพัสดี ใช้โดย pest_identification_screen.dart
 // ============================================================
 import 'dart:io';
@@ -11,7 +11,6 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../models/pest_result.dart';
-import '../../disease_detection/widgets/cloud_second_opinion.dart';
 
 /// Result card shown after pest identification.
 ///
@@ -41,6 +40,14 @@ class PestResultCard extends StatelessWidget {
   /// (ไทย) เลือกสีและข้อความของป้ายระดับตามความมั่นใจ: ไม่พบ = ปลอดภัย (เขียว),
   /// มั่นใจ >= 75% = เฝ้าระวัง (เหลือง), ต่ำกว่านั้น = ต่ำ (เขียว)
   ({Color fill, Color ink, String label}) _severityTokens() {
+    if (result.isUncertain) {
+      // (ไทย) โมเดลไม่แน่ใจ (รูปอาจไม่ใช่แมลง/ยังเห็นไม่ชัด) ห้ามบอกว่า "ปลอดภัย"
+      return (
+        fill: AppColors.amberFill,
+        ink: AppColors.amberInk,
+        label: '● ไม่แน่ใจ',
+      );
+    }
     if (result.isEmpty) {
       return (
         fill: AppColors.greenFill,
@@ -103,19 +110,46 @@ class PestResultCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (result.isEmpty) ...[
+                if (result.isOutOfScope)
+                  // (ไทย) รูปไม่ใช่แมลงศัตรูข้าว: ไม่แสดงป้ายปลอดภัย
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.image_not_supported_outlined,
+                        color: AppColors.amberInk,
+                        size: 22,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'ไม่สามารถระบุได้',
+                          style:
+                              Theme.of(context).textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                        ),
+                      ),
+                    ],
+                  )
+                else if (result.isEmpty) ...[
                   // (ไทย) กรณีไม่พบศัตรูพืช
                   // No pest found
                   Row(
                     children: [
-                      const Icon(
-                        Icons.check_circle_outline,
-                        color: AppColors.greenInk,
+                      Icon(
+                        result.isUncertain
+                            ? Icons.help_outline
+                            : Icons.check_circle_outline,
+                        color: result.isUncertain
+                            ? AppColors.amberInk
+                            : AppColors.greenInk,
                         size: 20,
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        'ไม่พบศัตรูพืช',
+                        result.isUncertain
+                            ? 'ไม่พบศัตรูพืชชัดเจน'
+                            : 'ไม่พบศัตรูพืช',
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const Spacer(),
@@ -220,39 +254,36 @@ class PestResultCard extends StatelessWidget {
             ),
           ),
 
-          // (ไทย) ส่วนขอความเห็นที่สองจาก AI บนคลาวด์ (แสดงเมื่อมีรูปเท่านั้น)
-          // ── Cloud second opinion ─────────────────────────────────────────
-          if (result.imagePath != null) ...[
-            const SizedBox(height: 16),
-            CloudSecondOpinion(
-              imagePath: result.imagePath!,
-              isPest: true,
-            ),
-          ],
-
           const SizedBox(height: 16),
 
           // (ไทย) ปุ่มถ่ายใหม่ และปุ่มส่งต่อไปถามพัสดี
           // ── Action buttons ───────────────────────────────────────────────
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: onRetry,
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('ถ่ายใหม่'),
+          if (result.isOutOfScope)
+            ElevatedButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh),
+              label: const Text('ถ่ายใหม่'),
+            )
+          else
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: onRetry,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('ถ่ายใหม่'),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: onAskPasadee,
-                  icon: const Icon(Icons.chat_outlined),
-                  label: const Text('ถามพัสดี'),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: onAskPasadee,
+                    icon: const Icon(Icons.chat_outlined),
+                    label: const Text('ถามน้องข้าวหอม'),
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
         ],
       ),
     );

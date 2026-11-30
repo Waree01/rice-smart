@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:rice_smart/core/utils/image_picker_compat.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../providers/disease_providers.dart';
@@ -34,9 +35,8 @@ class DiseaseDetectionScreen extends ConsumerWidget {
     ImageSource source,
   ) async {
     // เปิดตัวเลือกรูป; ถ้าผู้ใช้ยกเลิก (file == null) ก็จบโดยไม่ทำอะไร
-    final picker = ImagePicker();
     try {
-      final file = await picker.pickImage(
+      final file = await pickImageCompat(
         source: source,
         maxWidth: 1024,
         imageQuality: 85,
@@ -88,12 +88,16 @@ class DiseaseDetectionScreen extends ConsumerWidget {
             onRetry: () =>
                 ref.read(diseaseDetectionControllerProvider.notifier).reset(),
             // ส่งสรุปผลวินิจฉัยเป็นข้อความตั้งต้นไปให้แชทบอทพัสดีให้ช่วยแนะนำต่อ
+            // ถ้าโมเดลไม่แน่ใจ ห้ามอ้างชื่อโรค/เปอร์เซ็นต์ ให้ขอคำแนะนำวิธีสังเกตแทน
             onAskPasadee: () => context.push(
               '/chatbot',
-              extra:
-                  'จากภาพที่ถ่าย AI วินิจฉัยว่าอาจเป็น "${result.diseaseName}" '
-                  '(ความมั่นใจ ${(result.confidence * 100).toStringAsFixed(0)}%) '
-                  'ช่วยแนะนำวิธีจัดการแบบละเอียดให้หน่อยครับ',
+              extra: result.isUncertain
+                  ? 'AI ไม่แน่ใจว่าใบข้าวในภาพเป็นโรคอะไร '
+                      'ช่วยแนะนำวิธีสังเกตอาการโรคข้าวที่พบบ่อย '
+                      'และวิธีถ่ายภาพให้วินิจฉัยได้ชัดขึ้นหน่อยครับ'
+                  : 'จากภาพที่ถ่าย AI วินิจฉัยว่าอาจเป็น "${result.diseaseName}" '
+                      '(ความมั่นใจ ${(result.confidence * 100).toStringAsFixed(0)}%) '
+                      'ช่วยแนะนำวิธีจัดการแบบละเอียดให้หน่อยครับ',
             ),
           );
         },

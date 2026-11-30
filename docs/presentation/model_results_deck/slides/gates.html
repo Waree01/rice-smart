@@ -1,0 +1,18 @@
+<section id="gates" data-transition="fade">
+<h2>เกณฑ์การยอมรับที่ฝังอยู่ในสคริปต์ และผลจริง</h2>
+<div class="code">
+<p>MIN_TEST_ACCURACY     = 0.80   <span class="c"># disease model (pest model: 0.70, look-alike species)</span></p>
+<p>MAX_TFLITE_BYTES      = 15 * 1024 * 1024</p>
+<p>MAX_QUANTIZATION_DROP = 0.02   <span class="c"># allow up to 2 pp accuracy drop after INT8</span></p>
+</div>
+<table>
+<tr class="head"><th style="width:34%">เกณฑ์</th><th style="width:18%" class="num">ค่าที่ตั้ง</th><th style="width:16%" class="num">โมเดลโรค</th><th style="width:16%" class="num">โมเดลแมลง</th><th style="width:16%" class="num">ผล</th></tr>
+<tr><td>Test accuracy ขั้นต่ำ (Keras)</td><td class="num">≥ 0.80 / ≥ 0.70</td><td class="num hi">0.878</td><td class="num hi">0.879</td><td class="num ok">ผ่าน</td></tr>
+<tr class="band"><td>ขนาดไฟล์ TFLite</td><td class="num">&lt; 15 MB</td><td class="num hi">2.59 MB</td><td class="num hi">2.59 MB</td><td class="num ok">ผ่าน</td></tr>
+<tr><td>Accuracy ที่ลดหลัง INT8</td><td class="num">≤ 0.02</td><td class="num hi">0.0042</td><td class="num hi">0.0087</td><td class="num ok">ผ่าน</td></tr>
+<tr class="band"><td>ทุกคลาสต้องมีรูป (Phase 1)</td><td class="num">&gt; 0 รูป</td><td class="num hi">5 / 5 คลาส</td><td class="num hi">5 / 5 คลาส</td><td class="num ok">ผ่าน</td></tr>
+</table>
+<p class="muted">ถ้าเกณฑ์ใดไม่ผ่าน สคริปต์เรียก sys.exit(1) และไม่สร้างไฟล์โมเดลให้แอป จึงไม่มีทางที่โมเดลไม่ผ่านเกณฑ์จะหลุดเข้าแอป</p>
+<div class="foot"><p>ที่มา: train.py (ค่าคงที่) · training_report.json (ผลจริง)</p><p>7 / 13</p></div>
+<aside>เกณฑ์ตั้งไว้ก่อนเทรน ไม่ได้ปรับตามผลทีหลัง ถ้าอาจารย์อยากให้เข้มขึ้น เช่น 85% ก็แก้ค่าเดียวแล้วรันใหม่ได้</aside>
+</section>

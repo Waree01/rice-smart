@@ -1,0 +1,33 @@
+<section id="code-model" data-transition="fade">
+<h2>โค้ด: สร้างโมเดล (Phase 3)</h2>
+<div class="cols">
+<div class="col col-code">
+<div class="code">
+<p><span class="c"># Strong augmentation to reduce the lab-to-field gap</span></p>
+<p>data_augmentation = tf.keras.Sequential([</p>
+<p>&#160;&#160;&#160;&#160;layers.RandomFlip(<span class="s">"horizontal_and_vertical"</span>),</p>
+<p>&#160;&#160;&#160;&#160;layers.RandomRotation(0.25),</p>
+<p>&#160;&#160;&#160;&#160;layers.RandomZoom(0.2),</p>
+<p>&#160;&#160;&#160;&#160;layers.RandomTranslation(0.1, 0.1),</p>
+<p>&#160;&#160;&#160;&#160;layers.RandomContrast(0.3),</p>
+<p>&#160;&#160;&#160;&#160;layers.RandomBrightness(0.3, value_range=(0.0, 255.0)),</p>
+<p>])</p>
+<p>inputs = layers.Input(shape=(IMG_SIZE, IMG_SIZE, 3))</p>
+<p>x = data_augmentation(inputs)</p>
+<p>x = layers.Rescaling(1.0 / 127.5, offset=-1.0)(x)  <span class="c"># [0,255] -&gt; [-1,1]</span></p>
+<p>base_model = MobileNetV2(weights=<span class="s">"imagenet"</span>, include_top=<span class="k">False</span>)</p>
+<p>x = base_model(x, training=<span class="k">False</span>)</p>
+<p>x = layers.GlobalAveragePooling2D()(x)</p>
+<p>x = layers.Dropout(0.3)(x)</p>
+<p>outputs = layers.Dense(len(CLASSES), activation=<span class="s">"softmax"</span>)(x)</p>
+</div>
+</div>
+<div class="col">
+<div class="note"><h3>Transfer learning</h3><p>ใช้น้ำหนัก MobileNetV2 ที่เรียนจาก ImageNet แล้ว เปลี่ยนเฉพาะส่วนหัวเป็น 5 คลาสของเรา จึงเทรนได้ด้วยข้อมูลหลักพันรูป</p></div>
+<div class="note"><h3>Augmentation หนัก</h3><p>พลิก หมุน ซูม เลื่อน ปรับแสงและคอนทราสต์ เพื่อบังคับให้โมเดลเรียน "อาการโรค" ไม่ใช่ "สไตล์รูปถ่าย"</p></div>
+<div class="note"><h3>Normalize ในโมเดล</h3><p>ชั้น Rescaling อยู่ในกราฟ แอปจึงส่งพิกเซล 0–255 เข้าได้ตรงๆ ลดโอกาสผิดพลาดฝั่งมือถือ</p></div>
+</div>
+</div>
+<div class="foot"><p>ที่มา: ml/disease_model/train.py (ย่อ) · ฝั่งแมลงใช้โค้ดเดียวกัน</p><p>4 / 13</p></div>
+<aside>ถ้าอาจารย์ถามว่าทำไม MobileNetV2: เป็นโครงข่ายที่ออกแบบมาสำหรับมือถือ ขนาดเล็ก รันออฟไลน์ได้ และมีงานวิจัยโรคพืชใช้กันแพร่หลาย</aside>
+</section>

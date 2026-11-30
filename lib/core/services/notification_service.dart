@@ -108,6 +108,7 @@ class NotificationService {
         settings: const InitializationSettings(
           android: AndroidInitializationSettings('@mipmap/ic_launcher'),
           iOS: DarwinInitializationSettings(),
+          macOS: DarwinInitializationSettings(),
         ),
         onDidReceiveNotificationResponse: (_) => _openRoute('/notifications'),
       );

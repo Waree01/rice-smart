@@ -12,6 +12,8 @@ import 'dart:math' as math;
 import 'package:dio/dio.dart';
 import 'package:logger/logger.dart';
 
+import 'pasadee_proxy.dart';
+
 /// Embedding providers currently wired up.
 ///
 /// The project ships with two options so the thesis can run a
@@ -37,7 +39,7 @@ enum EmbeddingBackend {
 ///
 /// คลาส service ที่เรียก API ภายนอกและคืนเวกเตอร์ที่ผ่านการปรับขนาดแล้ว
 class EmbeddingService {
-  EmbeddingService({Dio? dio, Logger? logger})
+  EmbeddingService({Dio? dio, Logger? logger, PasadeeProxy? proxy})
       : _dio = dio ??
             Dio(
               BaseOptions(
@@ -45,7 +47,15 @@ class EmbeddingService {
                 receiveTimeout: const Duration(seconds: 20),
               ),
             ),
-        _logger = logger ?? Logger();
+        _logger = logger ?? Logger(),
+        _proxyOverride = proxy;
+
+  /// Server-side proxy used when no local key is given (lazy: no Firebase
+  /// access until first use). (proxy ฝั่งเซิร์ฟเวอร์ สร้างเมื่อใช้งานจริง)
+  final PasadeeProxy? _proxyOverride;
+  PasadeeProxy? _proxyLazy;
+  PasadeeProxy get _proxy =>
+      _proxyOverride ?? (_proxyLazy ??= CloudFunctionsPasadeeProxy());
 
   /// HTTP client (Dio) ที่ตั้ง timeout 20 วินาที
   final Dio _dio;
@@ -55,17 +65,23 @@ class EmbeddingService {
 
   /// Produce an embedding for [text] using [backend].
   ///
-  /// Returns `null` if the provider key is missing or the request
+  /// A non-empty [apiKey] is a developer override and calls the provider
+  /// directly; otherwise the Cloud Function proxy is used (server holds the
+  /// key). Returns `null` if the backend is unavailable or the request
   /// fails — callers should treat null as "retrieval unavailable" and
   /// fall back to a non-RAG prompt.
-  // ไม่มีคีย์หรือข้อความว่างให้คืน null ทันที ไม่ต้องเรียกเครือข่าย
+  // ข้อความว่างให้คืน null ทันที; ไม่มีคีย์ในเครื่องจะเรียกผ่านเซิร์ฟเวอร์
   Future<List<double>?> embed({
     required String text,
     required EmbeddingBackend backend,
-    required String apiKey,
+    String apiKey = '',
   }) async {
-    if (apiKey.isEmpty || text.trim().isEmpty) return null;
+    if (text.trim().isEmpty) return null;
     try {
+      if (apiKey.isEmpty) {
+        final raw = await _proxy.embed(text: text, backend: backend.name);
+        return raw == null ? null : _normalize(raw);
+      }
       // เลือกวิธีเรียกตามแบ็กเอนด์
       switch (backend) {
         case EmbeddingBackend.wangchanberta:
@@ -87,8 +103,8 @@ class EmbeddingService {
   // ส่งข้อความไปที่ HuggingFace feature-extraction (รอให้โมเดลโหลดถ้ายังไม่พร้อม)
   Future<List<double>> _embedWangchanBerta(String text, String apiKey) async {
     final resp = await _dio.post<dynamic>(
-      'https://api-inference.huggingface.co/pipeline/feature-extraction/'
-      'airesearch/wangchanberta-base-att-spm-uncased',
+      'https://router.huggingface.co/hf-inference/models/'
+      'airesearch/wangchanberta-base-att-spm-uncased/pipeline/feature-extraction',
       data: {
         'inputs': text,
         'options': {'wait_for_model': true},

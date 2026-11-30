@@ -52,7 +52,7 @@ void main() {
     });
   });
 
-  testWidgets('Dashboard renders Pasadee welcome and three feature cards',
+  testWidgets('Dashboard renders Nong Khao Hom entry and feature cards',
       (WidgetTester tester) async {
     await tester.pumpWidget(
       ProviderScope(
@@ -68,10 +68,10 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
-    expect(find.textContaining('พัสดี'), findsWidgets);
+    expect(find.textContaining('น้องข้าวหอม'), findsWidgets);
     expect(find.text('ถามโรคข้าว'), findsOneWidget);
     expect(find.text('ถามศัตรูพืช'), findsOneWidget);
-    expect(find.text('ถามพัสดี'), findsOneWidget);
+    expect(find.text('ถามน้องข้าวหอม'), findsOneWidget);
   });
 
   testWidgets('Signup screen renders RiceSmart brand and auth form',

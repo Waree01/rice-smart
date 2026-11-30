@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:rice_smart/core/utils/image_picker_compat.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../providers/pest_providers.dart';
@@ -29,9 +30,8 @@ class PestIdentificationScreen extends ConsumerWidget {
     WidgetRef ref,
     ImageSource source,
   ) async {
-    final picker = ImagePicker();
     try {
-      final file = await picker.pickImage(
+      final file = await pickImageCompat(
         source: source,
         maxWidth: 1280,
         imageQuality: 85,
@@ -78,16 +78,18 @@ class PestIdentificationScreen extends ConsumerWidget {
         data: (result) {
           if (result == null) return const _EmptyState();
           // ชื่อศัตรูพืชหลักที่พบ ใช้ประกอบข้อความที่ส่งต่อให้พัสดี
-          final primaryName = result.primary?.nameTh ?? 'แมลงที่พบ';
+          // (ถ้าไม่พบ/ไม่แน่ใจ ห้ามอ้างว่าตรวจพบแมลง)
+          final primary = result.primary;
+          final handoffText = primary == null
+              ? 'ระบบไม่แน่ใจว่าแมลงในภาพเป็นศัตรูข้าวชนิดใด '
+                  'ช่วยแนะนำวิธีสังเกตแมลงศัตรูข้าวที่พบบ่อยในแปลงหน่อยครับ'
+              : 'ระบบตรวจพบ "${primary.nameTh}" ในแปลงผม '
+                  'ช่วยแนะนำวิธีจัดการที่เหมาะกับระยะการเจริญเติบโตของข้าวหน่อยครับ';
           return PestResultCard(
             result: result,
             onRetry: () =>
                 ref.read(pestDetectionControllerProvider.notifier).reset(),
-            onAskPasadee: () => context.push(
-              '/chatbot',
-              extra: 'ระบบตรวจพบ "$primaryName" ในแปลงผม '
-                  'ช่วยแนะนำวิธีจัดการที่เหมาะกับระยะการเจริญเติบโตของข้าวหน่อยครับ',
-            ),
+            onAskPasadee: () => context.push('/chatbot', extra: handoffText),
           );
         },
         loading: () => const _AnalyzingView(),

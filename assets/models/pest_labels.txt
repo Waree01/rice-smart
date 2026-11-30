@@ -3,3 +3,4 @@ rice_stem_borer
 rice_leaffolder
 rice_leafhopper
 rice_gall_midge
+other

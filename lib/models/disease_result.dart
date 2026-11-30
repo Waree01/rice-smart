@@ -14,6 +14,11 @@ import '../core/theme/app_colors.dart';
 /// (ภาษาไทย) ระดับความรุนแรงของโรค: เล็กน้อย, ปานกลาง, รุนแรง, วิกฤต
 enum DiseaseSeverity { low, medium, high, critical }
 
+/// Outcome class of an inference.
+///
+/// (ภาษาไทย) identified = ระบุได้, uncertain = ไม่แน่ใจ, outOfScope = รูปไม่ใช่ใบข้าว
+enum DiseaseResultStatus { identified, uncertain, outOfScope }
+
 /// Classifier output for a single image inference.
 ///
 /// (ภาษาไทย) ผลการวิเคราะห์ภาพใบข้าวหนึ่งภาพ: ชื่อโรค ความมั่นใจ ความรุนแรง และคำแนะนำ
@@ -28,6 +33,10 @@ class DiseaseResult {
   final double confidence;
 
   final DiseaseSeverity severity;
+
+  /// Whether the model identified a disease, was unsure, or the photo is not
+  /// a rice leaf at all. (สถานะผลลัพธ์)
+  final DiseaseResultStatus status;
 
   /// Short treatment recommendation (Thai).
   final String recommendation;
@@ -50,7 +59,14 @@ class DiseaseResult {
     required this.detectedAt,
     this.details,
     this.imagePath,
+    this.status = DiseaseResultStatus.identified,
   });
+
+  /// True when the model could not commit to a disease.
+  bool get isUncertain => status == DiseaseResultStatus.uncertain;
+
+  /// True when the photo was judged not to be a rice leaf.
+  bool get isOutOfScope => status == DiseaseResultStatus.outOfScope;
 
   /// Colour token for the severity badge.
   // แปลงระดับความรุนแรงเป็นสีจาก AppColors

@@ -69,8 +69,8 @@ Future<void> main() async {
 /// Fire-and-forget: build the RAG embedding index in the background so
 /// Pasadee's first reply already has retrieval working.
 ///
-/// Silent no-op if the HuggingFace key is missing — the chatbot still
-/// answers, just without knowledge-base grounding.
+/// If the embedding backend isn't configured on the server the index stays
+/// empty — the chatbot still answers, just without knowledge-base grounding.
 ///
 /// (ภาษาไทย) ฟังก์ชันอุ่นเครื่องระบบ RAG: สร้างดัชนี embedding ของฐานความรู้ล่วงหน้าเบื้องหลัง
 /// เพื่อให้คำตอบแรกของพัสดีค้นข้อมูลอ้างอิงได้ทันที ไม่ต้องรอตอนผู้ใช้ถามครั้งแรก
@@ -81,7 +81,7 @@ Future<void> _warmUpRagIndex(ProviderContainer container) async {
     // ดึง service และ backend ของ embedding ที่ผู้ใช้เลือก (WangchanBERTa ผ่าน HuggingFace หรือ OpenAI)
     final rag = container.read(ragServiceProvider);
     final backend = container.read(embeddingBackendProvider);
-    // เลือก API key ให้ตรงกับ backend ที่ใช้
+    // คีย์ในเครื่องเป็นแค่ override ของนักพัฒนา (ว่าง = เรียกผ่าน Cloud Function)
     final apiKey = backend == EmbeddingBackend.wangchanberta
         ? Env.huggingFaceApiKey
         : Env.openaiApiKey;

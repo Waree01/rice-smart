@@ -56,6 +56,9 @@ class DiseaseDetectionController
       final result = await _service.classify(imagePath: imagePath);
       // แสดงผลทันที แล้วค่อยทำงานเบื้องหลังต่อ (บันทึก/รายงาน) เพื่อไม่ให้ผู้ใช้รอ
       state = AsyncValue.data(result);
+      // Not a rice leaf: no history, community report or admin review noise.
+      // (ไม่ใช่ใบข้าว: ไม่บันทึกประวัติ/ไม่รายงาน/ไม่ส่งแอดมิน)
+      if (result.isOutOfScope) return;
       await _saveToHistory(result);
       await _maybeReportToCommunity(result);
       await _maybeQueueForReview(result);
@@ -93,7 +96,7 @@ class DiseaseDetectionController
           aiGuessId: _conditionIdFor(result),
           aiGuessTh: result.diseaseName,
           confidence: result.confidence,
-          imagePath: result.imagePath,
+          localImagePath: result.imagePath,
         );
   }
 

@@ -26,6 +26,11 @@ class CanonicalLabels {
 
   /// Rice-leaf disease classes — order MUST match the disease classifier head
   /// (assets/models/disease_labels.txt / ml/disease_model CLASSES).
+  ///
+  /// Note: the label files may additionally end with an `other` class
+  /// ("not a rice leaf / pest"). That class is consumed only by `OodGate`
+  /// (lib/core/ml/ood_gate.dart), never by these tables.
+  /// (ไฟล์ label อาจมีคลาส `other` ต่อท้าย ใช้เฉพาะใน OodGate ไม่อยู่ในตารางนี้)
   static const List<CanonicalLabel> diseases = [
     CanonicalLabel('rice_blast', 'โรคไหม้ข้าว', 'Rice Blast'),
     CanonicalLabel('brown_spot', 'ใบจุดสีน้ำตาล', 'Brown Spot'),
@@ -39,7 +44,8 @@ class CanonicalLabels {
   ];
 
   /// Pest classes — order MUST match the pest classifier head
-  /// (assets/models/pest_labels.txt / ml/pest_model CLASSES).
+  /// (assets/models/pest_labels.txt / ml/pest_model CLASSES). The optional
+  /// trailing `other` class is likewise handled by `OodGate` only.
   static const List<CanonicalLabel> pests = [
     CanonicalLabel(
       'brown_planthopper',

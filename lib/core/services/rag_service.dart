@@ -57,16 +57,13 @@ class RagService {
 
   /// Build the in-memory index. Reuses a cached copy if the cached
   /// backend matches [backend]; otherwise re-embeds the whole corpus.
+  /// [apiKey] is an optional developer override; empty = use the server proxy.
   /// (คืน true เมื่อดัชนีพร้อมใช้ ไม่ว่าจะโหลดจากแคชหรือสร้างใหม่)
   Future<bool> buildIndex({
     required EmbeddingBackend backend,
-    required String apiKey,
+    String apiKey = '',
   }) async {
     _lastBackend = backend;
-    if (apiKey.isEmpty) {
-      _logger.w('RAG disabled: no API key for $backend');
-      return false;
-    }
 
     // ลองโหลดจากแคชก่อน เพื่อไม่ต้องเสียเวลา/ค่าเรียก API สร้าง embedding ซ้ำ
     final cacheKey = '$_cacheKeyPrefix${backend.name}';
@@ -79,6 +76,18 @@ class RagService {
     // ไม่มีแคช: แตกฐานความรู้เป็น passage แล้วสร้าง embedding ทีละรายการ
     final passages = await _buildPassages();
     _store.clear();
+    // ลอง embed passage แรกก่อน ถ้า backend ใช้ไม่ได้ (เช่น เซิร์ฟเวอร์ยังไม่ตั้งคีย์) ไม่ต้องเสียเวลาทำที่เหลือ
+    if (passages.isNotEmpty) {
+      final probe = await _embedder.embed(
+        text: passages.first.text,
+        backend: backend,
+        apiKey: apiKey,
+      );
+      if (probe == null) {
+        _logger.w('RAG disabled: embedding backend $backend not available');
+        return false;
+      }
+    }
     for (final p in passages) {
       final embedding = await _embedder.embed(
         text: p.text,
@@ -111,7 +120,7 @@ class RagService {
   /// (ใช้เป็น systemPromptSuffix ของ LlmGateway.sendMessage)
   Future<String?> buildPromptSuffix({
     required String query,
-    required String apiKey,
+    String apiKey = '',
     int k = 3,
   }) async {
     if (_store.isEmpty) return null;

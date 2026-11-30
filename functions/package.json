@@ -10,7 +10,8 @@
     "lint": "eslint src",
     "test": "vitest run",
     "serve": "npm run build && firebase emulators:start --only functions",
-    "test:rules": "firebase emulators:exec --only firestore \"vitest run --config vitest.rules.config.ts\""
+    "test:rules": "firebase emulators:exec --only firestore \"vitest run --config vitest.rules.config.ts\"",
+    "seed:demo": "ts-node src/scripts/seed-demo.ts"
   },
   "dependencies": {
     "firebase-admin": "^13.0.0",

@@ -108,7 +108,7 @@ class BenchmarkRunner {
   Future<List<BenchmarkResult>> run({
     required List<BenchmarkQuestion> questions,
     required List<String> providers,
-    required Map<String, String> apiKeys,
+    Map<String, String> apiKeys = const {},
     void Function(int done, int total)? onProgress,
   }) async {
     // เตรียมตัวแปรสะสมผลและตัวนับความคืบหน้า
@@ -119,20 +119,12 @@ class BenchmarkRunner {
     // วนทุกคำถามและทุกผู้ให้บริการ (ลำดับแบบอนุกรม เพื่อไม่ชน rate limit ของ API)
     for (final q in questions) {
       for (final provider in providers) {
-        // ข้ามผู้ให้บริการที่ไม่มี API key แต่ยังนับความคืบหน้าให้ครบ
-        final key = apiKeys[provider] ?? '';
-        if (key.isEmpty) {
-          _logger.d('Skip $provider (no key)');
-          done++;
-          onProgress?.call(done, total);
-          continue;
-        }
         try {
           // ส่งคำถามไปยังผู้ให้บริการที่ระบุ แล้วให้คะแนนจากคีย์เวิร์ดที่พบในคำตอบ
           final response = await _gateway.sendMessage(
             userMessage: q.question,
             preferredProvider: provider,
-            apiKeys: {provider: key},
+            apiKeys: {provider: apiKeys[provider] ?? ''},
           );
           final hits = _countKeywordHits(response.content, q.expectedKeywords);
           results.add(

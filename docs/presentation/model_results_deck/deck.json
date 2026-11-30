@@ -1,0 +1,19 @@
+{
+  "v": 5,
+  "createdOnFiles": {"v": 1, "at": "2026-11-20T10:00:00Z"},
+  "lists": "css",
+  "format": {"v": 1, "shared": ["project/deck.css"]},
+  "title": "RiceSmart ผลการประเมินโมเดล",
+  "order": ["cover", "overview", "pipeline", "code-model", "code-eval", "code-tflite", "gates", "disease-results", "disease-cm", "pest-results", "pest-cm", "v1v2", "limits"],
+  "sections": {
+    "intro": {"description": "ภาพรวมโมเดลสองตัวที่ใช้งานในแอป", "start": "cover"},
+    "method": {"description": "วิธีการเทรน โค้ดที่ใช้วัดผล และเกณฑ์การยอมรับ", "start": "pipeline"},
+    "results": {"description": "ผลรายคลาสและ confusion matrix ของแต่ละโมเดล", "start": "disease-results"},
+    "discussion": {"description": "เหตุผลที่เลือกโมเดล ข้อจำกัด และงานต่อไป", "start": "v1v2"}
+  },
+  "faces": {
+    "sarabun": {"family": "Sarabun", "href": "https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700&display=swap"},
+    "jetbrains-mono": {"family": "JetBrains Mono", "href": "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap"}
+  },
+  "designSystems": []
+}

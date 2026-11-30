@@ -24,13 +24,10 @@ import 'package:rice_smart/core/services/llm_gateway.dart';
 void main(List<String> args) async {
   final env = _loadDotEnv();
   final apiKeys = <String, String>{
-    'claude': env['CLAUDE_API_KEY'] ?? '',
-    'gpt': env['OPENAI_API_KEY'] ?? '',
-    'gemini': env['GEMINI_API_KEY'] ?? '',
     'typhoon': env['TYPHOON_API_KEY'] ?? '',
   };
 
-  final allProviders = ['typhoon', 'claude', 'gemini', 'gpt'];
+  final allProviders = ['typhoon'];
   final selected = args.isEmpty
       ? allProviders.where((p) => (apiKeys[p] ?? '').isNotEmpty).toList()
       : args;

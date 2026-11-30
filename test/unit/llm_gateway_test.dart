@@ -1,24 +1,76 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rice_smart/core/services/llm_gateway.dart';
+import 'package:rice_smart/core/services/pasadee_proxy.dart';
+import 'package:rice_smart/models/chat_message.dart';
+
+class _FakeProxy implements PasadeeProxy {
+  _FakeProxy({this.error});
+  final PasadeeProxyException? error;
+  int calls = 0;
+  List<Map<String, String>>? lastMessages;
+
+  @override
+  Future<ProxyChatReply> chat({
+    required List<Map<String, String>> messages,
+    int maxTokens = 1024,
+    double temperature = 0.4,
+  }) async {
+    calls++;
+    lastMessages = messages;
+    if (error != null) throw error!;
+    return const ProxyChatReply(
+      content: 'ตอบจากเซิร์ฟเวอร์',
+      model: 'm',
+      latencyMs: 5,
+    );
+  }
+
+  @override
+  Future<List<double>?> embed({
+    required String text,
+    required String backend,
+  }) =>
+      throw UnimplementedError();
+}
+
+class _CannedAdapter implements HttpClientAdapter {
+  _CannedAdapter(this.body);
+  final Map<String, dynamic> body;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async =>
+      ResponseBody.fromString(
+        jsonEncode(body),
+        200,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      );
+
+  @override
+  void close({bool force = false}) {}
+}
+
+final _t = DateTime(2026, 1, 1);
 
 void main() {
   group('LlmGateway', () {
     final gateway = LlmGateway();
 
-    test('returns the requested primary first, then the rest in priority order',
-        () {
-      expect(
-        gateway.getFallbackOrder('claude'),
-        ['claude', 'typhoon', 'gemini', 'gpt'],
-      );
-      expect(
-        gateway.getFallbackOrder('typhoon'),
-        ['typhoon', 'claude', 'gemini', 'gpt'],
-      );
-      expect(
-        gateway.getFallbackOrder('gemini'),
-        ['gemini', 'typhoon', 'claude', 'gpt'],
-      );
+    test('default provider is Typhoon', () {
+      expect(LlmGateway.defaultProvider, 'typhoon');
+    });
+
+    test('getFallbackOrder returns Typhoon as the only provider', () {
+      expect(gateway.getFallbackOrder('typhoon'), ['typhoon']);
     });
 
     test('throws ArgumentError on an unknown provider id', () {
@@ -28,16 +80,33 @@ void main() {
       );
     });
 
-    test('Pasadee system prompt mentions the persona in Thai', () {
-      const p = LlmGateway.pasadeeSystemPrompt;
-      expect(p, contains('พัสดี'));
-      expect(p, contains('ชาวนา'));
-      expect(p, contains('ครับ'));
+    test('retired providers are no longer part of the chain', () {
+      for (final id in ['claude', 'gpt', 'gemini']) {
+        expect(
+          () => gateway.getFallbackOrder(id),
+          throwsA(isA<ArgumentError>()),
+          reason: '$id should have been removed from the gateway',
+        );
+      }
     });
 
-    test('provider catalogue exposes all four providers', () {
+    test('system prompt introduces Nong Khao Hom as a virtual farmer', () {
+      const p = LlmGateway.pasadeeSystemPrompt;
+      expect(p, contains('น้องข้าวหอม'));
+      expect(p, contains('ชาวนาเสมือน'));
+      expect(p, contains('ค่ะ'));
+      expect(p, isNot(contains('พัสดี')));
+    });
+
+    test('provider catalogue exposes only Typhoon', () {
       final ids = LlmGateway.providers.map((p) => p.id).toSet();
-      expect(ids, {'claude', 'gpt', 'gemini', 'typhoon'});
+      expect(ids, {'typhoon'});
+    });
+
+    test('provider catalogue includes Typhoon with the current model', () {
+      final typhoon = LlmGateway.providers.firstWhere((p) => p.id == 'typhoon');
+      expect(typhoon.displayName, 'Typhoon');
+      expect(typhoon.model, 'typhoon-v2.5-30b-a3b-instruct');
     });
 
     test('sendMessage rejects a preferred provider that is not configured',
@@ -52,50 +121,122 @@ void main() {
       );
     });
 
-    test('sendMessage throws LlmGatewayException when no keys are configured',
-        () async {
-      await expectLater(
-        () => gateway.sendMessage(
-          userMessage: 'สวัสดี',
-          preferredProvider: 'typhoon',
-          apiKeys: const {
-            'typhoon': '',
-            'claude': '',
-            'gpt': '',
-            'gemini': '',
-          },
+    test('sendMessage defaults to Typhoon when no provider is given', () async {
+      // A throwing proxy proves the default id resolved to a known provider
+      // (LlmGatewayException, not ArgumentError) without touching Firebase.
+      final gw = LlmGateway(
+        proxy: _FakeProxy(
+          error: const PasadeeProxyException('unavailable', 'down'),
         ),
+      );
+      await expectLater(
+        () => gw.sendMessage(userMessage: 'สวัสดี'),
         throwsA(isA<LlmGatewayException>()),
       );
     });
 
-    test('getFallbackOrder always starts with requested primary', () {
-      expect(gateway.getFallbackOrder('gpt')[0], 'gpt');
-      expect(gateway.getFallbackOrder('claude')[0], 'claude');
-      expect(gateway.getFallbackOrder('gemini')[0], 'gemini');
-      expect(gateway.getFallbackOrder('typhoon')[0], 'typhoon');
+    test('no local key: uses proxy with system first, user last, clean history',
+        () async {
+      final proxy = _FakeProxy();
+      final gw = LlmGateway(proxy: proxy);
+      final res = await gw.sendMessage(
+        userMessage: 'คำถามใหม่',
+        apiKeys: const {'typhoon': ''},
+        systemPromptSuffix: 'บริบท',
+        history: [
+          ChatMessage(
+            timestamp: _t,
+            id: '1',
+            role: ChatRole.user,
+            content: 'ถามก่อน',
+          ),
+          ChatMessage(
+            timestamp: _t,
+            id: '2',
+            role: ChatRole.assistant,
+            content: 'ตอบก่อน',
+          ),
+          ChatMessage(
+            timestamp: _t,
+            id: '3',
+            role: ChatRole.assistant,
+            content: 'พัง',
+            isError: true,
+          ),
+          ChatMessage(
+            timestamp: _t,
+            id: '4',
+            role: ChatRole.assistant,
+            content: '',
+            isLoading: true,
+          ),
+        ],
+      );
+      expect(proxy.calls, 1);
+      final m = proxy.lastMessages!;
+      expect(m.first['role'], 'system');
+      expect(m.first['content'], contains('บริบท'));
+      expect(m.skip(1).map((e) => e['role']), ['user', 'assistant', 'user']);
+      expect(m.last, {'role': 'user', 'content': 'คำถามใหม่'});
+      expect(res.content, 'ตอบจากเซิร์ฟเวอร์');
+      expect(res.provider, 'typhoon');
     });
 
-    test('getFallbackOrder returns 4 providers', () {
-      expect(gateway.getFallbackOrder('claude').length, 4);
-      expect(gateway.getFallbackOrder('gpt').length, 4);
+    test('local key present: proxy is not called (direct Typhoon path)',
+        () async {
+      final proxy = _FakeProxy();
+      final dio = Dio()
+        ..httpClientAdapter = _CannedAdapter({
+          'choices': [
+            {
+              'message': {'content': 'ตอบตรง'},
+            },
+          ],
+        });
+      final gw = LlmGateway(dio: dio, proxy: proxy);
+      final res = await gw.sendMessage(
+        userMessage: 'hi',
+        apiKeys: const {'typhoon': 'sk-test'},
+      );
+      expect(res.content, 'ตอบตรง');
+      expect(proxy.calls, 0);
     });
 
-    test('getFallbackOrder does not repeat providers', () {
-      final order = gateway.getFallbackOrder('claude');
-      expect(order.toSet().length, order.length);
+    test('proxy failed-precondition maps to the Thai server-key message',
+        () async {
+      final gw = LlmGateway(
+        proxy: _FakeProxy(
+          error: const PasadeeProxyException('failed-precondition', 'no key'),
+        ),
+      );
+      await expectLater(
+        () => gw.sendMessage(userMessage: 'hi'),
+        throwsA(
+          isA<LlmGatewayException>().having(
+            (e) => e.message,
+            'message',
+            'ยังไม่ได้ตั้งค่าคีย์ Typhoon บนเซิร์ฟเวอร์',
+          ),
+        ),
+      );
     });
 
-    test('provider catalogue includes Claude with correct model', () {
-      final claude = LlmGateway.providers.firstWhere((p) => p.id == 'claude');
-      expect(claude.displayName, 'Claude');
-      expect(claude.model, contains('claude'));
-    });
-
-    test('provider catalogue includes Typhoon with correct model', () {
-      final typhoon = LlmGateway.providers.firstWhere((p) => p.id == 'typhoon');
-      expect(typhoon.displayName, 'Typhoon');
-      expect(typhoon.model, contains('typhoon'));
+    test('proxy unauthenticated maps to the sign-in message', () async {
+      final gw = LlmGateway(
+        proxy: _FakeProxy(
+          error: const PasadeeProxyException('unauthenticated', 'x'),
+        ),
+      );
+      await expectLater(
+        () => gw.sendMessage(userMessage: 'hi'),
+        throwsA(
+          isA<LlmGatewayException>().having(
+            (e) => e.message,
+            'message',
+            'กรุณาเข้าสู่ระบบก่อนถามน้องข้าวหอม',
+          ),
+        ),
+      );
     });
 
     test('Pasadee prompt includes farming expertise keywords', () {
@@ -111,12 +252,8 @@ void main() {
       expect(p, contains('การเงิน'));
     });
 
-    test('usage tracker is initialized for all providers', () {
-      expect(gateway.usage.keys.length, 4);
-      expect(gateway.usage.containsKey('claude'), true);
-      expect(gateway.usage.containsKey('gpt'), true);
-      expect(gateway.usage.containsKey('gemini'), true);
-      expect(gateway.usage.containsKey('typhoon'), true);
+    test('usage tracker is initialized for Typhoon only', () {
+      expect(gateway.usage.keys, ['typhoon']);
     });
 
     test('usage entries start with zero calls', () {
@@ -131,12 +268,12 @@ void main() {
     test('LlmResponse stores content, provider, and latency', () {
       const response = LlmResponse(
         content: 'Test response',
-        provider: 'claude',
+        provider: 'typhoon',
         latencyMs: 250,
       );
 
       expect(response.content, 'Test response');
-      expect(response.provider, 'claude');
+      expect(response.provider, 'typhoon');
       expect(response.latencyMs, 250);
     });
   });

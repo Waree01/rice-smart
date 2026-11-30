@@ -1,0 +1,33 @@
+<section id="code-eval" data-transition="fade">
+<h2>โค้ดวัดผล: ประเมินบนชุดทดสอบ (Phase 5)</h2>
+<div class="cols">
+<div class="col col-code">
+<div class="code">
+<p>test_loss, test_acc = model.evaluate(test_ds, verbose=1)</p>
+<p>y_true, y_pred = [], []</p>
+<p><span class="k">for</span> batch_imgs, batch_labels <span class="k">in</span> test_ds:</p>
+<p>&#160;&#160;&#160;&#160;preds = model.predict(batch_imgs, verbose=0)</p>
+<p>&#160;&#160;&#160;&#160;y_pred.extend(np.argmax(preds, axis=1).tolist())</p>
+<p>&#160;&#160;&#160;&#160;y_true.extend(batch_labels.numpy().tolist())</p>
+<p>report_dict = classification_report(</p>
+<p>&#160;&#160;&#160;&#160;y_true, y_pred, target_names=CLASSES, output_dict=<span class="k">True</span>)</p>
+<p>cm = confusion_matrix(y_true, y_pred)  <span class="c"># sklearn; rows=true, cols=pred</span></p>
+<p>training_report = {</p>
+<p>&#160;&#160;&#160;&#160;<span class="s">"test_accuracy_keras"</span>: float(test_acc),</p>
+<p>&#160;&#160;&#160;&#160;<span class="s">"per_class_metrics"</span>: report_dict,  <span class="c"># precision/recall/F1</span></p>
+<p>&#160;&#160;&#160;&#160;<span class="s">"confusion_matrix"</span>: cm.tolist(),</p>
+<p>}</p>
+<p>REPORT_PATH.write_text(json.dumps(training_report, indent=2))</p>
+<p><span class="k">if</span> test_acc &lt; MIN_TEST_ACCURACY:  <span class="c"># 0.80 disease / 0.70 pest</span></p>
+<p>&#160;&#160;&#160;&#160;sys.exit(1)  <span class="c"># not good enough to ship</span></p>
+</div>
+</div>
+<div class="col">
+<div class="note"><h3>ชุดทดสอบแยกขาด</h3><p>10% ของข้อมูลที่โมเดลไม่เคยเห็นตอนเทรนและตอน validate ใช้วัดครั้งเดียวตอนจบ</p></div>
+<div class="note"><h3>วัด 3 อย่าง</h3><p>accuracy รวม, precision / recall / F1 รายคลาสจาก scikit-learn, และ confusion matrix เพื่อดูว่าคลาสไหนสับสนกับคลาสไหน</p></div>
+<div class="note"><h3>บันทึกอัตโนมัติ</h3><p>ทุกตัวเลขเขียนลง training_report.json ตัวเลขในสไลด์ชุดนี้ดึงจากไฟล์นั้นโดยตรง ไม่ได้พิมพ์เอง</p></div>
+</div>
+</div>
+<div class="foot"><p>ที่มา: ml/disease_model/train.py Phase 5 (ย่อ)</p><p>5 / 13</p></div>
+<aside>จุดขาย: ผลลัพธ์ตรวจสอบย้อนกลับได้ อาจารย์ขอดูไฟล์ JSON ได้ทันที และสคริปต์หยุดเองถ้าไม่ผ่านเกณฑ์ ไม่มีการเลือกตัวเลขด้วยมือ</aside>
+</section>

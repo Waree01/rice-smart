@@ -13,10 +13,20 @@ class MockEmbeddingService implements EmbeddingService {
   Future<List<double>?> embed({
     required String text,
     required EmbeddingBackend backend,
-    required String apiKey,
+    String apiKey = '',
   }) async {
     return embedder?.call() ?? List<double>.filled(768, 0.1);
   }
+}
+
+class _NullEmbeddingService implements EmbeddingService {
+  @override
+  Future<List<double>?> embed({
+    required String text,
+    required EmbeddingBackend backend,
+    String apiKey = '',
+  }) async =>
+      null;
 }
 
 void main() {
@@ -39,6 +49,18 @@ void main() {
 
       // Should succeed or fail gracefully
       expect(result, isA<bool>());
+    });
+
+    test('buildIndex returns false when the backend is unavailable', () async {
+      SharedPreferences.setMockInitialValues({});
+      final service = RagService(
+        embedder: _NullEmbeddingService(),
+      );
+      final ok = await service.buildIndex(
+        backend: EmbeddingBackend.wangchanberta,
+      );
+      expect(ok, isFalse);
+      expect(service.isIndexed, isFalse);
     });
 
     test('buildPromptSuffix returns null when store is empty', () async {

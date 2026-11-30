@@ -12,14 +12,15 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 ///
 /// Setup:
 /// 1. Copy `.env.example` to `.env` at the project root.
-/// 2. Populate the keys you need (missing keys degrade gracefully).
+/// 2. Optionally populate keys. They are developer overrides for direct
+///    provider calls; production chat and embeddings go through the
+///    `pasadeeChat` / `pasadeeEmbed` Cloud Functions, which hold the keys.
 /// 3. Call `await Env.load()` from `main()` before `runApp`.
 ///
 /// Security notes:
 /// * `.env` is bundled as an asset; this is NOT a strong secret store.
-///   For a production release, provision real keys via CI secrets and
-///   inject them at build time, or route LLM calls through a backend
-///   proxy so the client never holds provider keys.
+///   Production builds should ship with no provider keys at all: LLM and
+///   embedding calls are routed through the Cloud Function proxy.
 /// * Treat API keys as semi-public — rotate on any suspected leak.
 // abstract: ป้องกันการสร้างอินสแตนซ์ — ใช้เป็นกลุ่ม static เท่านั้น
 abstract class Env {
@@ -57,13 +58,14 @@ abstract class Env {
   /// True once `load()` has completed (or silently failed).
   static bool get isLoaded => _loaded;
 
-  /// Map of chat provider id → api key. Used by `LlmGateway.sendMessage`.
+  /// Map of chat provider id → optional local api key (developer override).
+  /// An empty value makes `LlmGateway.sendMessage` use the Cloud Function proxy.
   /// Only Typhoon answers Pasadee chat. The Claude/Gemini keys above are
   /// currently unused (the cloud vision second opinion was removed; image
   /// analysis is on-device only) and the OpenAI key serves the optional
   /// embedding backend, not the chat gateway.
   ///
-  /// (ภาษาไทย) แผนที่ id ผู้ให้บริการแชต -> API key ให้ LlmGateway ใช้ (ปัจจุบันมีเฉพาะ Typhoon)
+  /// (ภาษาไทย) แผนที่ id ผู้ให้บริการแชต -> API key ในเครื่อง (ไม่บังคับ; ว่าง = เรียกผ่านเซิร์ฟเวอร์)
   static Map<String, String> get providerKeys => {
         'typhoon': typhoonApiKey,
       };

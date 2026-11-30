@@ -198,17 +198,54 @@ Objects are never updated; everything else is denied.
 3. `expireStale` (scheduled, every 24h, Asia/Bangkok): set `active=false`
    on alerts past `expiresAt`; delete clusters whose `lastReport` is older
    than 14 days.
-4. `setAdminRole` (callable): caller must have `admin` claim; sets/unsets
-   the claim for a target uid and mirrors `users/{uid}.role`.
-5. `onReviewSampleLabeled` (Firestore trigger on `review_samples/{id}`
+4. `onReviewSampleLabeled` (Firestore trigger on `review_samples/{id}`
    update): when `status` goes `pending` -> `labeled`, create
    `training_samples/{id}` (source `review`, same image path) with `create()`
    so a duplicate event is a no-op (ALREADY_EXISTS is ignored and the counter
    is not incremented twice), then increment `users/{reviewedBy}.labelCount`.
    The decision logic is the pure function `trainingFromReview`
    (`functions/src/training-from-review.ts`).
-6. `scripts/bootstrap-admin.ts`: one-off script run with a service account
+5. `setAdminRole` (callable): caller must have the `admin` claim. Input
+   `{uid, admin: boolean}`; sets the custom claim, mirrors
+   `users/{uid}.role` (`admin` / `farmer`) and, on demote, revokes the
+   target's refresh tokens. Admins cannot demote themselves
+   (`failed-precondition`). Returns `{uid, admin}`.
+6. `pasadeeChat` (callable, 60 s, 256 MiB): server-side proxy to Typhoon
+   (`typhoon-v2.5-30b-a3b-instruct`, OpenAI-compatible chat completions).
+   Requires sign-in (`unauthenticated`).
+   - Request: `{messages: [{role: 'system'|'user'|'assistant', content}],
+     maxTokens?: int 1..2048 (default 1024), temperature?: 0..1 (default 0.4)}`.
+     1..60 messages, non-empty content, system <= 12000 chars, user/assistant
+     <= 8000 chars, total <= 40000, at least one user message.
+   - Response: `{content, model, provider: 'typhoon', latencyMs}`.
+   - Errors: `invalid-argument` (bad request), `failed-precondition` (secret
+     unset, or upstream 401/403), `resource-exhausted` (upstream 429),
+     `unavailable` (other non-2xx, timeout after 45 s, network, bad reply).
+7. `pasadeeEmbed` (callable, 60 s): server-side embeddings for RAG. Requires
+   sign-in.
+   - Request: `{text: string (1..4000 chars after trim), backend:
+     'wangchanberta' | 'openai'}`.
+   - `wangchanberta`: HuggingFace feature-extraction
+     (`airesearch/wangchanberta-base-att-spm-uncased`, `wait_for_model`),
+     mean-pooled over the sequence. `openai`: `text-embedding-3-small`.
+   - Response: `{embedding: number[], backend, dim}`. The vector is raw (not
+     normalised); the client normalises.
+   - Errors as `pasadeeChat`. `failed-precondition` "Embedding backend not
+     configured" means the chosen key is unset; the client treats it as
+     "RAG unavailable".
+8. `scripts/bootstrap-admin.ts`: one-off script run with a service account
    to grant the first admin (documented in docs/FIREBASE_SETUP.md).
+
+### Secrets
+
+The Pasadee functions read three Secret Manager secrets (Firebase `defineSecret`):
+`TYPHOON_API_KEY`, `HUGGINGFACE_API_KEY`, `OPENAI_API_KEY`. A provider with no
+key yet stores the literal sentinel `unset`; the functions treat `unset`,
+empty or whitespace as "not configured" and return `failed-precondition`
+instead of calling the provider. Privacy: the client never holds provider
+keys and the app bundle ships none; keys and request bodies are never logged
+(only status codes and latency). The `.env` keys are now a developer-only
+direct-call override.
 
 ## Client services (Flutter)
 

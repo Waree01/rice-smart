@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Pasadee chat and RAG embeddings now go through `pasadeeChat` / `pasadeeEmbed` callables; Typhoon, HuggingFace and OpenAI keys live in Secret Manager and no longer ship in the app
 - Firebase backend: Firestore (`users`, `reports`, `clusters`, `alerts`), Firebase Auth (email/password, admin custom claim), Cloud Messaging topics per geohash-4 cell, Cloud Functions v2 (`onReportWritten` clustering with anchor-cell rule, `onAlertCreated` FCM fan-out, `expireStale`, `setAdminRole`) — see `docs/BACKEND_DESIGN.md`
 - Real sign-up / sign-in / password reset and admin login verified by token claim
 - GPS capture on profile setup; only a geohash-5 cell leaves the device
@@ -54,4 +55,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- LLM and embedding provider keys moved out of the app bundle into Secret Manager behind authenticated Cloud Function callables
 - GPS coordinates encrypted at rest and redacted from logs to protect farmer privacy

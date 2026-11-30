@@ -12,10 +12,10 @@ Medium,US-07,แจ้งเมื่อภาพไม่ชัดหรือ�
 Medium,US-18,แผนที่คลัสเตอร์การระบาด (Outbreak Map),Admin,5,Done,Sprint 3
 Medium,US-14,เก็บพิกัดแปลงนาจริงไว้ในเครื่อง (Location Privacy),Farmer,3,Done,Sprint 3
 Medium,US-15,เข้าสู่ระบบแอดมินและเมนูจัดการ (Admin Login),Admin,3,Done,Sprint 3
-Medium,US-16,คิวตรวจสอบ / ติดป้ายภาพความเชื่อมั่นต่ำ (Review Queue),Admin,8,In Progress,Sprint 4
-Medium,US-17,ชุดข้อมูลฝึกโมเดลและสัดส่วนคลาส (Training Dataset),Admin,5,In Progress,Sprint 4
-Medium,US-13,ชุมชน: โพสต์ ไลก์ คอมเมนต์ (Community Feed),Farmer,8,In Progress,Sprint 4
-Medium,US-12,รายการแจ้งเตือนและแผนที่การระบาดรอบตัว (Alert List),Farmer,5,In Progress,Sprint 4
-Low,US-20,จัดการบัญชีผู้ใช้ ระงับ / ให้สิทธิ์แอดมิน (User Management),Admin,5,In Progress,Sprint 4
-Low,US-10,ถามพัสดีต่อจากผลวินิจฉัย / ส่งภาพให้พัสดี,Farmer,5,To Do,Sprint 5
-Low,US-02,ลืมรหัสผ่าน / รีเซ็ตผ่านอีเมล (Forgot Password),Farmer,2,To Do,Sprint 5
+Medium,US-16,คิวตรวจสอบ / ติดป้ายภาพความเชื่อมั่นต่ำ (Review Queue),Admin,8,Done,Sprint 4
+Medium,US-17,ชุดข้อมูลฝึกโมเดลและสัดส่วนคลาส (Training Dataset),Admin,5,Done,Sprint 4
+Medium,US-13,ชุมชน: โพสต์ ไลก์ คอมเมนต์ (Community Feed),Farmer,8,Done,Sprint 4
+Medium,US-12,รายการแจ้งเตือนและแผนที่การระบาดรอบตัว (Alert List),Farmer,5,Done,Sprint 4
+Low,US-20,จัดการบัญชีผู้ใช้ ระงับ / ให้สิทธิ์แอดมิน (User Management),Admin,5,Done,Sprint 4
+Low,US-10,ถามพัสดีต่อจากผลวินิจฉัย / ส่งภาพให้พัสดี,Farmer,5,Done,Sprint 5
+Low,US-02,ลืมรหัสผ่าน / รีเซ็ตผ่านอีเมล (Forgot Password),Farmer,2,Done,Sprint 5

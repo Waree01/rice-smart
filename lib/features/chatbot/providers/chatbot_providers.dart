@@ -14,20 +14,29 @@ import 'package:uuid/uuid.dart';
 import '../../../config/env.dart';
 import '../../../core/services/embedding_service.dart';
 import '../../../core/services/llm_gateway.dart';
+import '../../../core/services/pasadee_proxy.dart';
 import '../../../core/services/rag_service.dart';
 import '../../../models/chat_message.dart';
 import '../../../models/farmer_profile.dart';
 import '../../profile/providers/profile_providers.dart';
 
+/// Cloud Functions proxy that holds the LLM/embedding keys server-side.
+/// ตัวกลางเรียก Cloud Functions (คีย์อยู่ที่เซิร์ฟเวอร์ ไม่อยู่ในแอป)
+final pasadeeProxyProvider =
+    Provider<PasadeeProxy>((ref) => CloudFunctionsPasadeeProxy());
+
 /// Shared singleton — wraps Dio + provider adapters.
 /// LlmGateway คือประตูกลางที่ส่งคำถามไปยัง Typhoon (LLM ภาษาไทย)
-final llmGatewayProvider = Provider<LlmGateway>((ref) => LlmGateway());
+final llmGatewayProvider = Provider<LlmGateway>(
+  (ref) => LlmGateway(proxy: ref.watch(pasadeeProxyProvider)),
+);
 
 /// Embedding + RAG singletons.
 /// Embedding แปลงข้อความเป็นเวกเตอร์ ใช้ค้นหาเอกสารที่เกี่ยวข้อง
 /// (RAG = Retrieval-Augmented Generation: ค้นความรู้มาแนบ prompt ก่อนถามโมเดล)
-final embeddingServiceProvider =
-    Provider<EmbeddingService>((ref) => EmbeddingService());
+final embeddingServiceProvider = Provider<EmbeddingService>(
+  (ref) => EmbeddingService(proxy: ref.watch(pasadeeProxyProvider)),
+);
 
 /// RagService ใช้ embedder ที่เลือกไว้สร้างดัชนีและค้นเอกสารความรู้เกษตร
 final ragServiceProvider = Provider<RagService>(
@@ -169,7 +178,7 @@ class ChatbotController extends StateNotifier<List<ChatMessage>> {
       parts.add(buf.toString());
     }
 
-    // ส่วนที่ 2: ถ้า RAG สร้างดัชนีแล้ว ให้ค้นความรู้ที่เกี่ยวกับคำถามมาแนบ
+    // ส่วนที่ 2: ถ้า RAG สร้างดัชนีแล้ว (คีย์ในเครื่องเป็นเพียง override ของนักพัฒนา ไม่ใช่เงื่อนไข) ให้ค้นความรู้ที่เกี่ยวกับคำถามมาแนบ
     if (_rag.isIndexed) {
       final apiKey = _embeddingApiKey(_rag.activeBackend);
       final suffix = await _rag.buildPromptSuffix(query: query, apiKey: apiKey);
@@ -180,7 +189,7 @@ class ChatbotController extends StateNotifier<List<ChatMessage>> {
     return parts.join('\n\n');
   }
 
-  /// เลือก API key ให้ตรงกับ backend ของ embedding ที่ใช้อยู่ (WangchanBERTa ผ่าน HuggingFace หรือ OpenAI)
+  /// คีย์ override ของนักพัฒนา (ว่าง = เรียกผ่านเซิร์ฟเวอร์) ให้ตรงกับ backend ของ embedding ที่ใช้อยู่ (WangchanBERTa ผ่าน HuggingFace หรือ OpenAI)
   String _embeddingApiKey(EmbeddingBackend backend) {
     switch (backend) {
       case EmbeddingBackend.wangchanberta:
@@ -191,12 +200,12 @@ class ChatbotController extends StateNotifier<List<ChatMessage>> {
   }
 
   /// แปลงข้อผิดพลาดดิบเป็นข้อความภาษาไทยที่ชาวนาอ่านเข้าใจ
-  /// (กรณีทุก LLM ใช้ไม่ได้ มักเกิดจากไม่ได้ตั้ง API key หรือไม่มีอินเทอร์เน็ต)
+  /// (กรณี LLM ใช้ไม่ได้ มักเกิดจากไม่มีอินเทอร์เน็ตหรือเซิร์ฟเวอร์ขัดข้อง)
   String _friendlyError(Object e) {
     final raw = e.toString();
     if (raw.contains('LlmGatewayException')) {
-      return 'ขออภัยค่ะ ตอนนี้น้องข้าวหอมติดต่อเครื่องช่วยคิดไม่ได้ กรุณาตั้งค่า API key ในไฟล์ .env '
-          'หรือลองใหม่อีกครั้งหลังจากเช็คสัญญาณอินเทอร์เน็ต';
+      return 'ขออภัยค่ะ ตอนนี้น้องข้าวหอมติดต่อเครื่องช่วยคิดไม่ได้ '
+          'กรุณาลองใหม่อีกครั้งหลังจากเช็คสัญญาณอินเทอร์เน็ต';
     }
     return 'ขออภัยค่ะ เกิดข้อผิดพลาด: $raw';
   }

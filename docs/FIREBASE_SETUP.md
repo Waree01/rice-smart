@@ -45,17 +45,44 @@ keys (`**/service-account*.json` is git-ignored).
 3. In Xcode enable the Push Notifications and Background Modes (Remote
    notifications) capabilities for the Runner target.
 
-## 5. Deploy rules, indexes, storage and functions
+## 5. Set function secrets
+
+The Pasadee callables (`pasadeeChat`, `pasadeeEmbed`) read provider keys from
+Secret Manager; no key ships in the app.
+
+```bash
+firebase functions:secrets:set TYPHOON_API_KEY
+printf 'unset' | firebase functions:secrets:set HUGGINGFACE_API_KEY --data-file -
+printf 'unset' | firebase functions:secrets:set OPENAI_API_KEY --data-file -
+```
+
+`unset` disables that embedding backend (RAG off) until a real key is set
+(re-run the command with the key). The Secret Manager API is enabled on first
+use (accept the prompt).
+
+## 6. Grant the functions runtime roles
+
+```bash
+gcloud projects add-iam-policy-binding ricesmart-2b10d --member=serviceAccount:593220017068-compute@developer.gserviceaccount.com --role=roles/datastore.user
+gcloud projects add-iam-policy-binding ricesmart-2b10d --member=serviceAccount:593220017068-compute@developer.gserviceaccount.com --role=roles/firebasecloudmessaging.admin
+gcloud projects add-iam-policy-binding ricesmart-2b10d --member=serviceAccount:593220017068-compute@developer.gserviceaccount.com --role=roles/firebaseauth.admin
+gcloud projects add-iam-policy-binding ricesmart-2b10d --member=serviceAccount:593220017068-compute@developer.gserviceaccount.com --role=roles/secretmanager.secretAccessor
+```
+
+Without these, triggers log `PERMISSION_DENIED`; without `secretAccessor` the
+Pasadee callables cannot read their keys.
+
+## 7. Deploy rules, indexes, storage and functions
 
 ```bash
 npm --prefix functions install
 firebase deploy --only firestore:rules,firestore:indexes,storage,functions
 ```
 
-This also deploys `storage.rules`. Indexes take a few minutes to build; the cluster, review-queue and feed
+The deploy prompts for any function secret that is still missing. This also deploys `storage.rules`. Indexes take a few minutes to build; the cluster, review-queue and feed
 queries fail until they are ready.
 
-## 6. Bootstrap the first admin
+## 8. Bootstrap the first admin
 
 1. Register a normal account in the app (or Auth console -> Add user). Its
    email must be verified; the script refuses unverified accounts unless you
@@ -87,7 +114,7 @@ npx ts-node src/scripts/bootstrap-admin.ts admin@example.com
    If you used a key file, delete it when finished. Further admins can be
    granted from the app via the `setAdminRole` callable function.
 
-## 7. Local emulator suite
+## 9. Local emulator suite
 
 ```bash
 npm --prefix functions run build

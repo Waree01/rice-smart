@@ -4,14 +4,17 @@
 // ไฟล์นี้ทำอะไร: หน้าแรกของแอดมิน (แท็บแดชบอร์ด) แสดงตัวเลขสรุป: จำนวนรอตรวจ, ติดป้ายวันนี้, ผู้ใช้, ความแม่นโมเดล
 // และเมนูไปหน้าจัดการต่าง ๆ ผ่าน go_router อ่านข้อมูลจาก admin_providers.dart
 // ใช้ AdminBottomNav เป็นแถบนำทางด้านล่างร่วมกับหน้าแอดมินอื่น
+// มีปุ่มออกจากระบบบน AppBar: ยืนยัน -> ลดสิทธิ์โปรไฟล์เป็น user -> signOut -> กลับหน้า /admin/login
 // ============================================================
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/services/auth_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../community/providers/community_providers.dart';
+import '../../profile/providers/profile_providers.dart';
 import '../providers/admin_providers.dart';
 import '../widgets/admin_bottom_nav.dart';
 
@@ -20,6 +23,37 @@ import '../widgets/admin_bottom_nav.dart';
 /// เป็น ConsumerWidget เพราะต้อง watch หลาย provider แต่ไม่มี state ภายในตัวเอง
 class AdminDashboardScreen extends ConsumerWidget {
   const AdminDashboardScreen({super.key});
+
+  /// ถามยืนยันก่อน แล้วออกจากระบบจริงและกลับไปหน้าเข้าสู่ระบบแอดมิน
+  Future<void> _confirmLogout(BuildContext context, WidgetRef ref) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('ออกจากระบบ'),
+        content: const Text('ต้องการออกจากระบบแอดมินใช่ไหมครับ?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('ยกเลิก'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            child: const Text('ออกจากระบบ'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    // อ่าน provider ก่อน await: การ redirect ของ auth จะ unmount หน้านี้หลัง signOut
+    final auth = ref.read(authServiceProvider);
+    final profile = ref.read(profileControllerProvider.notifier);
+    // ลดสิทธิ์โปรไฟล์ในเครื่องกลับเป็น user เพื่อไม่ให้ค้างสถานะแอดมิน
+    await profile.update(role: 'user');
+    await auth.signOut();
+    if (!context.mounted) return;
+    context.go('/admin/login');
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -37,7 +71,7 @@ class AdminDashboardScreen extends ConsumerWidget {
     final outbreakCount = clusters.valueOrNull?.length ?? 0;
     final datasetCount = dataset.valueOrNull?.length ?? 0;
 
-    // โครงหน้า: AppBar (ปุ่มรีเฟรช) + เนื้อหา + แถบนำทางล่าง
+    // โครงหน้า: AppBar (ปุ่มรีเฟรช + ออกจากระบบ) + เนื้อหา + แถบนำทางล่าง
     return Scaffold(
       appBar: AppBar(
         title: const Text('แอดมิน'),
@@ -49,6 +83,11 @@ class AdminDashboardScreen extends ConsumerWidget {
             tooltip: 'รีเฟรช',
             icon: const Icon(Icons.refresh),
             onPressed: () => refreshAdmin(ref),
+          ),
+          IconButton(
+            tooltip: 'ออกจากระบบ',
+            icon: const Icon(Icons.logout_outlined),
+            onPressed: () => _confirmLogout(context, ref),
           ),
         ],
       ),

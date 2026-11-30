@@ -12,6 +12,7 @@ import 'package:dio/dio.dart';
 import 'package:logger/logger.dart';
 
 import '../../models/chat_message.dart';
+import 'pasadee_proxy.dart';
 
 /// LLM Gateway for Pasadee.
 ///
@@ -37,10 +38,19 @@ class LlmGateway {
     for (final id in _providers.keys) id: LlmUsage(),
   };
 
-  LlmGateway({Dio? dio, Logger? logger})
+  /// Server-side proxy (Cloud Functions) used when no local key is set.
+  /// Created lazily so unit tests that never send a message don't touch Firebase.
+  /// (proxy ฝั่งเซิร์ฟเวอร์ สร้างเมื่อใช้งานจริงเท่านั้น)
+  final PasadeeProxy? _proxyOverride;
+  PasadeeProxy? _proxyLazy;
+  PasadeeProxy get _proxy =>
+      _proxyOverride ?? (_proxyLazy ??= CloudFunctionsPasadeeProxy());
+
+  LlmGateway({Dio? dio, Logger? logger, PasadeeProxy? proxy})
       : _dio = dio ??
             Dio(BaseOptions(connectTimeout: const Duration(seconds: 20))),
-        _logger = logger ?? Logger();
+        _logger = logger ?? Logger(),
+        _proxyOverride = proxy;
 
   /// id ของ provider ที่ใช้ตอบแชตเป็นค่าเริ่มต้น
   static const String defaultProvider = 'typhoon';
@@ -99,7 +109,9 @@ class LlmGateway {
   /// Sends [history] + a new [userMessage] through the gateway.
   ///
   /// Walks the provider chain starting with [preferredProvider]
-  /// (defaults to Typhoon), skipping providers whose API key is empty.
+  /// (defaults to Typhoon). With a non-empty local key in [apiKeys] the
+  /// provider is called directly (developer override); otherwise the call
+  /// goes through the Cloud Function proxy, which holds the real key.
   /// Returns both the raw text reply and the provider that answered.
   /// Throws [LlmGatewayException] if every provider failed.
   ///
@@ -109,7 +121,7 @@ class LlmGateway {
   /// (เมธอดหลักที่ UI/controller เรียกเมื่อผู้ใช้ส่งข้อความหนึ่งรอบ)
   Future<LlmResponse> sendMessage({
     required String userMessage,
-    required Map<String, String> apiKeys,
+    Map<String, String> apiKeys = const {},
     String preferredProvider = defaultProvider,
     List<ChatMessage> history = const [],
     String? systemPromptSuffix,
@@ -120,12 +132,8 @@ class LlmGateway {
     final systemPrompt = _composeSystemPrompt(systemPromptSuffix);
 
     for (final provider in order) {
-      // ข้าม provider ที่ไม่มี API key
-      final apiKey = apiKeys[provider]?.trim();
-      if (apiKey == null || apiKey.isEmpty) {
-        _logger.d('Skipping $provider — no API key configured');
-        continue;
-      }
+      // คีย์ในเครื่อง (ถ้ามี) = โหมดนักพัฒนาเรียกตรง; ไม่มี = เรียกผ่าน Cloud Function
+      final apiKey = apiKeys[provider]?.trim() ?? '';
       try {
         _logger.i('Pasadee → $provider (${_providers[provider]!.model})');
         final stopwatch = Stopwatch()..start();
@@ -165,11 +173,44 @@ class LlmGateway {
 
     // ถ้าไม่มี provider ไหนสำเร็จ ให้โยนข้อผิดพลาดพร้อมสาเหตุล่าสุด
     throw LlmGatewayException(
-      'น้องข้าวหอมติดต่อ Typhoon ไม่ได้ในตอนนี้ ลองใหม่อีกครั้งค่ะ',
+      _userMessageFor(lastError),
       cause: lastError,
       stackTrace: lastStack,
     );
   }
+
+  /// Thai user-facing message for the last failure.
+  /// ข้อความภาษาไทยตามสาเหตุที่ล้มเหลวล่าสุด
+  String _userMessageFor(Object? e) {
+    if (e is PasadeeProxyException) {
+      switch (e.code) {
+        case 'failed-precondition':
+          return 'ยังไม่ได้ตั้งค่าคีย์ Typhoon บนเซิร์ฟเวอร์';
+        case 'unauthenticated':
+          return 'กรุณาเข้าสู่ระบบก่อนถามน้องข้าวหอม';
+      }
+    }
+    return 'น้องข้าวหอมติดต่อ Typhoon ไม่ได้ในตอนนี้ ลองใหม่อีกครั้งค่ะ';
+  }
+
+  /// Builds the OpenAI-style message list (system prompt first, user last),
+  /// shared by the direct and proxy paths.
+  /// สร้างรายการข้อความ (system ก่อน, คำถามล่าสุดท้ายสุด) ใช้ร่วมกันทั้งสองเส้นทาง
+  List<Map<String, String>> _buildMessages(
+    String userMessage,
+    List<ChatMessage> history,
+    String systemPrompt,
+  ) =>
+      [
+        {'role': 'system', 'content': systemPrompt},
+        for (final m in history)
+          if (m.role != ChatRole.system && !m.isError && !m.isLoading)
+            {
+              'role': m.role == ChatRole.user ? 'user' : 'assistant',
+              'content': m.content,
+            },
+        {'role': 'user', 'content': userMessage},
+      ];
 
   /// ต่อท้าย system prompt หลักด้วยข้อความเสริม (เช่น บริบท RAG) ถ้ามี
   String _composeSystemPrompt(String? suffix) {
@@ -187,7 +228,9 @@ class LlmGateway {
   }) {
     switch (provider) {
       case 'typhoon':
-        return _callTyphoon(apiKey, userMessage, history, systemPrompt);
+        final messages = _buildMessages(userMessage, history, systemPrompt);
+        if (apiKey.isEmpty) return _callTyphoonViaProxy(messages);
+        return _callTyphoon(apiKey, messages);
       default:
         throw ArgumentError('Unknown LLM provider: $provider');
     }
@@ -198,25 +241,22 @@ class LlmGateway {
   // Each adapter converts our shared ChatMessage list into the provider's
   // expected schema, calls the REST endpoint, and pulls the reply back out.
 
+  /// Normal production path: Cloud Function `pasadeeChat` holds the key.
+  /// (เส้นทางปกติ: ให้เซิร์ฟเวอร์เป็นผู้ถือคีย์และเรียก Typhoon แทน)
+  Future<String> _callTyphoonViaProxy(
+    List<Map<String, String>> messages,
+  ) async {
+    final reply = await _proxy.chat(messages: messages);
+    return reply.content;
+  }
+
   /// Typhoon speaks OpenAI-compatible chat completions:
   /// system prompt เป็นข้อความแรกใน `messages` ตามด้วยประวัติและคำถามล่าสุด
   Future<String> _callTyphoon(
     String apiKey,
-    String userMessage,
-    List<ChatMessage> history,
-    String systemPrompt,
+    List<Map<String, String>> messages,
   ) async {
     final config = _providers['typhoon']!;
-    final messages = <Map<String, String>>[
-      {'role': 'system', 'content': systemPrompt},
-      for (final m in history)
-        if (m.role != ChatRole.system && !m.isError && !m.isLoading)
-          {
-            'role': m.role == ChatRole.user ? 'user' : 'assistant',
-            'content': m.content,
-          },
-      {'role': 'user', 'content': userMessage},
-    ];
 
     final resp = await _dio.post<Map<String, dynamic>>(
       '${config.baseUrl}${config.endpoint}',

@@ -1,3 +1,12 @@
+// ============================================================
+// benchmark_screen.dart
+// ------------------------------------------------------------
+// ไฟล์นี้ทำอะไร: หน้าจอเบนช์มาร์กสำหรับนักพัฒนา/งานวิจัย (thesis) เปรียบเทียบ LLM หลายเจ้า
+// โหลดชุดคำถามจาก assets/knowledge_base/benchmark_questions.json แล้วให้ BenchmarkRunner
+// ส่งแต่ละคำถามผ่าน LlmGateway (จาก chatbot_providers.dart) ไปยัง provider ที่เลือก
+// สรุปผล: จำนวนครั้ง ข้อผิดพลาด latency และความครอบคลุมของคีย์เวิร์ด พร้อมคัดลอกเป็น CSV
+// ============================================================
+
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -23,6 +32,7 @@ Future<List<BenchmarkQuestion>> _loadBundledQuestions() async {
 
 /// Developer / thesis screen: runs every benchmark question against
 /// every configured LLM provider and tabulates the results.
+/// หน้าจอเบนช์มาร์ก: ใช้ ConsumerStatefulWidget เพราะมี state ของการรัน/ผลลัพธ์ และต้องอ่าน provider
 class BenchmarkScreen extends ConsumerStatefulWidget {
   const BenchmarkScreen({super.key});
 
@@ -30,17 +40,32 @@ class BenchmarkScreen extends ConsumerStatefulWidget {
   ConsumerState<BenchmarkScreen> createState() => _BenchmarkScreenState();
 }
 
+/// State ของหน้าเบนช์มาร์ก เก็บ provider ที่เลือก สถานะการรัน และผลลัพธ์
 class _BenchmarkScreenState extends ConsumerState<BenchmarkScreen> {
+  /// provider ที่ผู้ใช้ติ๊กเลือกไว้วัด (เริ่มต้นเลือกทุกตัว)
   final Set<String> _selectedProviders = {
     for (final p in LlmGateway.providers) p.id,
   };
+
+  /// true ขณะกำลังรันเบนช์มาร์ก (ล็อกปุ่มและแสดงแถบความคืบหน้า)
   bool _running = false;
+
+  /// ความคืบหน้า 0.0-1.0 (จำนวนที่ทำเสร็จ / ทั้งหมด)
   double _progress = 0;
+
+  /// ผลรายคำถามต่อ provider (หนึ่งแถวต่อหนึ่งคู่ provider x คำถาม)
   List<BenchmarkResult> _results = [];
+
+  /// ผลสรุปรายค่าย provider (ค่าเฉลี่ย latency/coverage, จำนวน error)
   Map<String, ProviderSummary> _summary = {};
+
+  /// ชุดคำถามที่โหลดจาก asset
   List<BenchmarkQuestion> _questions = [];
 
+  /// รันเบนช์มาร์ก: ล้างผลเก่า -> โหลดคำถาม -> ให้ runner ถามทุก provider ที่เลือก
+  /// -> อัปเดตแถบความคืบหน้า -> สรุปผล (ถ้าล้มเหลวแจ้งผ่าน SnackBar)
   Future<void> _run() async {
+    // สร้าง runner โดยใช้ gateway ตัวเดียวกับแชตบอต เพื่อให้ผลวัดตรงกับที่ผู้ใช้ได้รับจริง
     final runner = BenchmarkRunner(gateway: ref.read(llmGatewayProvider));
     setState(() {
       _running = true;
@@ -54,6 +79,7 @@ class _BenchmarkScreenState extends ConsumerState<BenchmarkScreen> {
         questions: _questions,
         providers: _selectedProviders.toList(),
         apiKeys: Env.providerKeys,
+        // callback รายงานความคืบหน้าทุกครั้งที่ทำเสร็จหนึ่งรายการ
         onProgress: (done, total) {
           setState(() => _progress = total == 0 ? 0 : done / total);
         },
@@ -72,6 +98,7 @@ class _BenchmarkScreenState extends ConsumerState<BenchmarkScreen> {
     }
   }
 
+  /// คัดลอกผลทั้งหมดเป็น CSV ลงคลิปบอร์ด เพื่อนำไปวางใน Excel วิเคราะห์ต่อ
   Future<void> _copyCsv() async {
     final runner = BenchmarkRunner(gateway: ref.read(llmGatewayProvider));
     final csv = runner.toCsv(_results);
@@ -84,6 +111,7 @@ class _BenchmarkScreenState extends ConsumerState<BenchmarkScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // ส่วนบน: คำอธิบาย + กล่องเลือก provider (checkbox)
     return Scaffold(
       appBar: AppBar(
         title: const Text('LLM Benchmark'),
@@ -129,6 +157,7 @@ class _BenchmarkScreenState extends ConsumerState<BenchmarkScreen> {
             ),
           ),
           const SizedBox(height: 12),
+          // แถบความคืบหน้า (แสดงเฉพาะตอนรัน) และปุ่มเริ่ม/คัดลอก CSV
           if (_running) LinearProgressIndicator(value: _progress),
           const SizedBox(height: 12),
           Row(
@@ -149,6 +178,7 @@ class _BenchmarkScreenState extends ConsumerState<BenchmarkScreen> {
               ),
             ],
           ),
+          // แสดงตารางสรุปและรายละเอียดคำตอบ เมื่อมีผลแล้วเท่านั้น
           if (_summary.isNotEmpty) ...[
             const SizedBox(height: 16),
             _SummaryTable(summary: _summary),
@@ -166,6 +196,8 @@ class _BenchmarkScreenState extends ConsumerState<BenchmarkScreen> {
   }
 }
 
+/// ตารางสรุปผลต่อ provider: จำนวนรัน, error, latency เฉลี่ย (ms) และ coverage เฉลี่ย (%)
+/// coverage = สัดส่วนคีย์เวิร์ดที่คาดหวังซึ่งปรากฏในคำตอบ
 class _SummaryTable extends StatelessWidget {
   final Map<String, ProviderSummary> summary;
   const _SummaryTable({required this.summary});
@@ -215,6 +247,7 @@ class _SummaryTable extends StatelessWidget {
   }
 }
 
+/// แถวผลรายคำถามแบบพับได้: หัวข้อแสดง provider/รหัสคำถาม/สถิติ กางออกดูคำตอบเต็ม
 class _ResultTile extends StatelessWidget {
   final BenchmarkResult result;
   const _ResultTile({required this.result});

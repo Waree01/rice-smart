@@ -1,71 +1,129 @@
-import 'dart:convert';
+// ============================================================
+// community_feed_service.dart
+// ------------------------------------------------------------
+// ไฟล์นี้ทำอะไร: บริการฟีดชุมชนของเกษตรกร ได้แก่ โพสต์ของผู้ใช้ ความคิดเห็น ไลก์ และประกาศทางการเรื่องการระบาด
+//   เก็บใน Firestore (posts) และรูปใน Storage (post_images/{uid}/{id}.jpg) ทุกคนที่ล็อกอินอ่านได้แบบ realtime
+//   ไลก์ = arrayUnion/arrayRemove ของ uid ตัวเองใน likedBy, คอมเมนต์ = arrayUnion ของ map ใน comments
+//   ถูกเรียกจากหน้าชุมชนและหน้าแอดมิน (ส่งประกาศการระบาดเป็นโพสต์ทางการ)
+// ============================================================
 
+import 'dart:typed_data';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:logger/logger.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../models/community_post.dart';
-import 'app_database.dart';
+import '../utils/image_compress.dart';
+import 'image_store.dart';
 
 /// Storage for the social community feed — farmer posts plus official
-/// outbreak announcements.
+/// outbreak announcements (Firestore `posts` + Storage `post_images/`).
 ///
-/// Backed by the `community_posts` SQLite table via [AppDatabase], giving
-/// full Create/Read/Update/Delete against a real relational table. Each
-/// post's comments are kept in a JSON `comments` column since the UI always
-/// loads them together with the post. Posts previously saved to
-/// SharedPreferences are migrated in once on first run.
+/// The author id is always the signed-in uid, filled in here and never taken
+/// from the UI. Ownership/permission checks are enforced by the Firestore
+/// rules; mutating methods throw if the write is rejected.
+///
+/// คลาส service ของฟีดชุมชน (สร้าง อ่าน แก้ไข ลบ โพสต์)
 class CommunityFeedService {
-  CommunityFeedService({AppDatabase? db, Logger? logger})
-      : _logger = logger ?? Logger(),
-        _appDb = db ?? AppDatabase();
+  CommunityFeedService({
+    FirebaseFirestore? firestore,
+    FirebaseAuth? auth,
+    ImageStore? imageStore,
+    Future<Uint8List> Function(String path)? compress,
+    Logger? logger,
+  })  : _firestoreOverride = firestore,
+        _authOverride = auth,
+        _imageStore = imageStore,
+        _compress = compress ?? compressForUpload,
+        _logger = logger ?? Logger();
 
+  final FirebaseFirestore? _firestoreOverride;
+  final FirebaseAuth? _authOverride;
+  final ImageStore? _imageStore;
+  final Future<Uint8List> Function(String path) _compress;
   final Logger _logger;
-  final AppDatabase _appDb;
-  static const _uuid = Uuid();
-  static const _table = AppDatabase.communityPostsTable;
-  static const _legacyKey = 'community_feed_v1';
 
-  Future<Database> get _db async {
-    final db = await _appDb.database;
-    await _migrateLegacyIfNeeded(db);
-    return db;
+  /// ตัวสร้าง UUID สำหรับ id ของโพสต์และคอมเมนต์
+  static const _uuid = Uuid();
+
+  FirebaseFirestore get _db => _firestoreOverride ?? FirebaseFirestore.instance;
+  FirebaseAuth get _auth => _authOverride ?? FirebaseAuth.instance;
+  ImageStore get _images => _imageStore ?? FirebaseImageStore();
+
+  CollectionReference<Map<String, dynamic>> get _posts =>
+      _db.collection('posts');
+
+  /// Signed-in uid, or null.
+  String? get currentUid => _auth.currentUser?.uid;
+
+  String _requireUid() {
+    final uid = currentUid;
+    if (uid == null) throw StateError('Not signed in');
+    return uid;
+  }
+
+  static String _clip(String s, int max) =>
+      s.length > max ? s.substring(0, max) : s;
+
+  /// Display name, falling back to 'ชาวนา' when blank.
+  static String _name(String s) {
+    final t = s.trim();
+    return _clip(t.isEmpty ? 'ชาวนา' : t, 80);
+  }
+
+  /// Compress + upload [localPath] to `post_images/{uid}/{id}.jpg`.
+  /// Throws [StateError] when the upload fails so the user is told.
+  Future<String> _uploadImage(String uid, String id, String localPath) async {
+    final bytes = await _compress(localPath);
+    final path = await _images.upload('post_images/$uid/$id.jpg', bytes);
+    if (path == null) throw StateError('Image upload failed');
+    return path;
+  }
+
+  Future<void> _deleteImageQuietly(String? path) async {
+    if (path == null) return;
+    try {
+      await _images.delete(path);
+    } catch (e) {
+      _logger.w('Post image delete failed ($path)', error: e);
+    }
   }
 
   // ---- Create -------------------------------------------------------------
 
   /// Create a new post (farmer or, with [isOfficial], an announcement).
   Future<CommunityPost> submit({
-    required String authorId,
     required String authorName,
     required String text,
     String? provinceTh,
-    String? imagePath,
+    String? localImagePath,
     bool isOfficial = false,
   }) async {
+    final uid = _requireUid();
+    final id = _uuid.v4();
+    final imagePath = localImagePath == null
+        ? null
+        : await _uploadImage(uid, id, localImagePath);
     final post = CommunityPost(
-      id: _uuid.v4(),
-      authorId: authorId,
-      authorName: authorName,
-      provinceTh: provinceTh,
+      id: id,
+      authorId: uid,
+      authorName: _name(authorName),
+      provinceTh: provinceTh == null ? null : _clip(provinceTh, 40),
       text: text.trim(),
       imagePath: imagePath,
       isOfficial: isOfficial,
       createdAt: DateTime.now(),
     );
-    final db = await _db;
-    await db.insert(
-      _table,
-      _toRow(post),
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
-    _logger.i('Community post saved by $authorName (official=$isOfficial)');
+    await _posts.doc(id).set(post.toFirestore());
+    _logger.i('Community post saved (official=$isOfficial)');
     return post;
   }
 
   /// Post an admin-confirmed outbreak as an official announcement so every
   /// farmer sees it in the feed (called after the admin broadcasts).
+  // ประกอบข้อความเตือนการระบาด แล้วโพสต์ในนามเจ้าหน้าที่เป็นประกาศทางการ
   Future<CommunityPost> postAnnouncement({
     required String conditionNameTh,
     required String message,
@@ -73,7 +131,6 @@ class CommunityFeedService {
   }) {
     final area = provinceTh != null ? ' ($provinceTh)' : '';
     return submit(
-      authorId: 'system',
       authorName: 'ประกาศจากเจ้าหน้าที่',
       text: '⚠️ เตือนการระบาด: $conditionNameTh$area\n\n$message',
       provinceTh: provinceTh,
@@ -83,216 +140,84 @@ class CommunityFeedService {
 
   // ---- Read ---------------------------------------------------------------
 
-  /// Every post, official ones first then newest-first by time.
-  Future<List<CommunityPost>> all() async {
-    final db = await _db;
-    final rows = await db.query(
-      _table,
-      orderBy: 'isOfficial DESC, createdAt DESC',
-    );
-    return rows.map(_fromRow).toList();
-  }
+  /// Live feed: official posts first, then newest-first (latest 100).
+  Stream<List<CommunityPost>> watch() => _posts
+      .orderBy('isOfficial', descending: true)
+      .orderBy('createdAt', descending: true)
+      .limit(100)
+      .snapshots()
+      .map(
+        (s) => s.docs
+            .map((d) => CommunityPost.fromFirestore(d.id, d.data()))
+            .toList(),
+      );
 
   // ---- Update -------------------------------------------------------------
 
-  /// Toggle the current device's like on a post.
-  Future<void> toggleLike(String id) async {
-    final post = await _byId(id);
-    if (post == null) return;
-    final liked = !post.likedByMe;
-    final updated = post.copyWith(
-      likedByMe: liked,
-      likeCount: (post.likeCount + (liked ? 1 : -1)).clamp(0, 1 << 30),
-    );
-    await _update(updated);
+  /// Set the signed-in user's like on a post. Unconditional arrayUnion /
+  /// arrayRemove of the own uid (no pre-read, so rapid taps cannot race).
+  Future<void> setLike(String postId, {required bool liked}) async {
+    final uid = _requireUid();
+    await _posts.doc(postId).update({
+      'likedBy':
+          liked ? FieldValue.arrayUnion([uid]) : FieldValue.arrayRemove([uid]),
+    });
   }
 
-  /// Add a comment to a post.
+  /// Append a comment (client timestamp; the rules only require a timestamp).
   Future<void> addComment(
     String postId, {
     required String authorName,
     required String text,
   }) async {
-    final post = await _byId(postId);
-    if (post == null) return;
+    final uid = _requireUid();
     final comment = PostComment(
       id: _uuid.v4(),
-      authorName: authorName,
-      text: text.trim(),
+      authorId: uid,
+      authorName: _name(authorName),
+      text: _clip(text.trim(), 500),
       createdAt: DateTime.now(),
     );
-    await _update(post.copyWith(comments: [...post.comments, comment]));
+    await _posts.doc(postId).update({
+      'comments': FieldValue.arrayUnion([
+        {...comment.toMap(), 'createdAt': Timestamp.now()},
+      ]),
+    });
   }
 
-  /// Edit a post's own text/photo (ownership is enforced by the caller/UI,
-  /// same as [delete]). Pass [removeImage] to drop an attached photo.
+  /// Edit a post's own text/photo (author only, enforced by the rules).
+  /// Pass [removeImage] to drop an attached photo, or [localImagePath] to
+  /// replace it.
   Future<void> updatePost(
     String id, {
     required String text,
-    String? imagePath,
+    String? localImagePath,
     bool removeImage = false,
   }) async {
-    final post = await _byId(id);
-    if (post == null) return;
-    final updated = CommunityPost(
-      id: post.id,
-      authorId: post.authorId,
-      authorName: post.authorName,
-      provinceTh: post.provinceTh,
-      text: text.trim(),
-      imagePath: removeImage ? null : (imagePath ?? post.imagePath),
-      isOfficial: post.isOfficial,
-      createdAt: post.createdAt,
-      likeCount: post.likeCount,
-      likedByMe: post.likedByMe,
-      comments: post.comments,
-    );
-    await _update(updated);
+    final uid = _requireUid();
+    final ref = _posts.doc(id);
+    final oldPath = (await ref.get()).data()?['imagePath'] as String?;
+    String? newPath;
+    if (!removeImage && localImagePath != null) {
+      newPath = await _uploadImage(uid, id, localImagePath);
+    }
+    await ref.update({
+      'text': text.trim(),
+      if (removeImage) 'imagePath': null,
+      if (newPath != null) 'imagePath': newPath,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+    if (removeImage) await _deleteImageQuietly(oldPath);
   }
 
   // ---- Delete -------------------------------------------------------------
 
-  /// Delete a post (farmers can only remove their own; official
-  /// announcements are protected — enforced by the caller/UI).
+  /// Delete a post (author, if not official; or admin — enforced by the
+  /// rules) and its Storage image (best effort).
   Future<void> delete(String id) async {
-    final db = await _db;
-    await db.delete(_table, where: 'id = ?', whereArgs: [id]);
-  }
-
-  Future<void> clear() async {
-    final db = await _db;
-    await db.delete(_table);
-  }
-
-  // ---- Seed ---------------------------------------------------------------
-
-  /// Seed a couple of demo posts so a fresh device's feed isn't empty.
-  /// No-op if any post already exists.
-  Future<void> seedDemoIfEmpty() async {
-    final db = await _db;
-    final count = Sqflite.firstIntValue(
-          await db.rawQuery('SELECT COUNT(*) FROM $_table'),
-        ) ??
-        0;
-    if (count > 0) return;
-    final now = DateTime.now();
-    final posts = <CommunityPost>[
-      CommunityPost(
-        id: _uuid.v4(),
-        authorId: 'demo_1',
-        authorName: 'ลุงสมชาย',
-        provinceTh: 'สุพรรณบุรี',
-        text: 'นาแปลงนี้ใช้พันธุ์ กข41 ปีนี้ต้นกล้าแข็งแรงดีมากครับ '
-            'ใครมีเคล็ดลับช่วงแตกกอแชร์กันได้นะ',
-        createdAt: now.subtract(const Duration(hours: 3)),
-        likeCount: 5,
-        comments: [
-          PostComment(
-            id: _uuid.v4(),
-            authorName: 'ป้านิด',
-            text: 'ของป้าก็ใช้พันธุ์นี้ ได้ผลดีค่ะ',
-            createdAt: now.subtract(const Duration(hours: 2)),
-          ),
-        ],
-      ),
-      CommunityPost(
-        id: _uuid.v4(),
-        authorId: 'demo_2',
-        authorName: 'น้องเอ',
-        provinceTh: 'พิจิตร',
-        text: 'ช่วงนี้ฝนตกบ่อย ระวังโรคไหม้ข้าวกันด้วยนะครับ '
-            'ใครเจอใบมีจุดสีเทาๆ ลองถ่ายรูปเข้าแอปตรวจดูได้',
-        createdAt: now.subtract(const Duration(hours: 8)),
-        likeCount: 12,
-      ),
-    ];
-    final batch = db.batch();
-    for (final p in posts) {
-      batch.insert(_table, _toRow(p));
-    }
-    await batch.commit(noResult: true);
-    _logger.i('Seeded ${posts.length} demo community posts');
-  }
-
-  // ---- Internals ----------------------------------------------------------
-
-  Future<CommunityPost?> _byId(String id) async {
-    final db = await _db;
-    final rows =
-        await db.query(_table, where: 'id = ?', whereArgs: [id], limit: 1);
-    if (rows.isEmpty) return null;
-    return _fromRow(rows.first);
-  }
-
-  Future<void> _update(CommunityPost post) async {
-    final db = await _db;
-    await db
-        .update(_table, _toRow(post), where: 'id = ?', whereArgs: [post.id]);
-  }
-
-  Map<String, Object?> _toRow(CommunityPost p) => {
-        'id': p.id,
-        'authorId': p.authorId,
-        'authorName': p.authorName,
-        'provinceTh': p.provinceTh,
-        'text': p.text,
-        'imagePath': p.imagePath,
-        'isOfficial': p.isOfficial ? 1 : 0,
-        'createdAt': p.createdAt.toIso8601String(),
-        'likeCount': p.likeCount,
-        'likedByMe': p.likedByMe ? 1 : 0,
-        'comments': json.encode(p.comments.map((c) => c.toJson()).toList()),
-      };
-
-  CommunityPost _fromRow(Map<String, Object?> row) {
-    final commentsRaw = (row['comments'] as String?) ?? '[]';
-    final comments = (json.decode(commentsRaw) as List<dynamic>)
-        .cast<Map<String, dynamic>>()
-        .map(PostComment.fromJson)
-        .toList();
-    return CommunityPost(
-      id: row['id'] as String,
-      authorId: row['authorId'] as String,
-      authorName: row['authorName'] as String,
-      provinceTh: row['provinceTh'] as String?,
-      text: (row['text'] as String?) ?? '',
-      imagePath: row['imagePath'] as String?,
-      isOfficial: (row['isOfficial'] as int? ?? 0) == 1,
-      createdAt: DateTime.parse(row['createdAt'] as String),
-      likeCount: (row['likeCount'] as int? ?? 0),
-      likedByMe: (row['likedByMe'] as int? ?? 0) == 1,
-      comments: comments,
-    );
-  }
-
-  // ---- One-time migration from the old JSON store -------------------------
-
-  bool _migrationChecked = false;
-
-  Future<void> _migrateLegacyIfNeeded(Database db) async {
-    if (_migrationChecked) return;
-    _migrationChecked = true;
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_legacyKey);
-    if (raw == null) return;
-    try {
-      final list = (json.decode(raw) as List<dynamic>)
-          .cast<Map<String, dynamic>>()
-          .map(CommunityPost.fromJson)
-          .toList();
-      final batch = db.batch();
-      for (final p in list) {
-        batch.insert(
-          _table,
-          _toRow(p),
-          conflictAlgorithm: ConflictAlgorithm.ignore,
-        );
-      }
-      await batch.commit(noResult: true);
-      await prefs.remove(_legacyKey);
-      _logger.i('Migrated ${list.length} community post(s) from prefs');
-    } catch (e) {
-      _logger.w('Community feed migration failed; skipping', error: e);
-    }
+    final ref = _posts.doc(id);
+    final path = (await ref.get()).data()?['imagePath'] as String?;
+    await ref.delete();
+    await _deleteImageQuietly(path);
   }
 }

@@ -2,8 +2,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rice_smart/data/profile_repository.dart';
 import 'package:rice_smart/models/farmer_profile.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
+  // sqflite has no native backend in unit tests; use the FFI implementation.
+  setUpAll(() {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  });
+
   setUp(() {
     SharedPreferences.setMockInitialValues({});
   });

@@ -1,80 +1,139 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rice_smart/core/services/community_reports_service.dart';
 import 'package:rice_smart/models/community_report.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  late FakeFirebaseFirestore db;
+  late CommunityReportsService service;
+
+  CommunityReportsService build({bool signedIn = true}) =>
+      CommunityReportsService(
+        firestore: db,
+        auth: MockFirebaseAuth(
+          signedIn: signedIn,
+          mockUser: MockUser(uid: 'u1'),
+        ),
+      );
+
   setUp(() {
-    SharedPreferences.setMockInitialValues({});
+    db = FakeFirebaseFirestore();
+    service = build();
   });
 
-  group('CommunityReportsService', () {
-    test('submit + all round-trip', () async {
-      final service = CommunityReportsService();
-      final r = await service.submit(
+  Future<CommunityReport?> submit({
+    String id = 'rice_blast',
+    double conf = 0.9,
+  }) =>
+      service.submit(
         kind: ReportKind.disease,
-        conditionId: 'rice_blast',
+        conditionId: id,
         conditionNameTh: 'โรคไหม้',
-        confidence: 0.92,
+        confidence: conf,
         lat: 17.006,
         lon: 99.823,
         provinceTh: 'สุโขทัย',
       );
-      expect(r.geohash5, hasLength(5));
 
-      final all = await service.all();
-      expect(all, hasLength(1));
-      expect(all.first.conditionId, 'rice_blast');
-      expect(all.first.provinceTh, 'สุโขทัย');
-    });
+  test('submit writes a deterministic id with geohash5/4', () async {
+    final r = await submit();
+    expect(r, isNotNull);
+    final utcDay = DateTime.now().toUtc().millisecondsSinceEpoch ~/ 86400000;
+    expect(r!.id, 'u1_rice_blast_$utcDay');
+    final snap = await db.collection('reports').doc(r.id).get();
+    expect(snap.exists, isTrue);
+    expect(snap['uid'], 'u1');
+    expect((snap['geohash5'] as String), hasLength(5));
+    expect(snap['geohash4'], (snap['geohash5'] as String).substring(0, 4));
+    expect(snap['provinceTh'], 'สุโขทัย');
+  });
 
-    test('detectOutbreaks requires 3+ reports in same cell', () async {
-      final service = CommunityReportsService();
-      // Same lat/lon so all three land in the same geohash-5 cell.
-      for (var i = 0; i < 3; i++) {
-        await service.submit(
-          kind: ReportKind.disease,
-          conditionId: 'rice_blast',
-          conditionNameTh: 'โรคไหม้',
-          confidence: 0.9,
-          lat: 17.006,
-          lon: 99.823,
-          provinceTh: 'สุโขทัย',
-        );
-      }
-      final clusters = await service.detectOutbreaks();
-      expect(clusters, hasLength(1));
-      final c = clusters.first;
-      expect(c.reportCount, 3);
-      expect(c.conditionId, 'rice_blast');
-      expect(c.isHot, true);
-    });
+  test('report document has exactly the allowed keys', () async {
+    final r = await submit();
+    final data = (await db.collection('reports').doc(r!.id).get()).data()!;
+    expect(
+      data.keys.toSet(),
+      {
+        'uid',
+        'kind',
+        'conditionId',
+        'conditionNameTh',
+        'confidence',
+        'geohash5',
+        'geohash4',
+        'provinceTh',
+        'reportedAt',
+      },
+    );
+  });
 
-    test('detectOutbreaks ignores single reports', () async {
-      final service = CommunityReportsService();
-      await service.submit(
-        kind: ReportKind.disease,
-        conditionId: 'brown_spot',
-        conditionNameTh: 'ใบจุดสีน้ำตาล',
-        confidence: 0.8,
-        lat: 17.0,
-        lon: 99.0,
-      );
-      expect(await service.detectOutbreaks(), isEmpty);
-    });
+  test('provinceTh may be null', () async {
+    final r = await service.submit(
+      kind: ReportKind.pest,
+      conditionId: 'brown_planthopper',
+      conditionNameTh: 'เพลี้ยกระโดด',
+      confidence: 0.9,
+      lat: 17.006,
+      lon: 99.823,
+    );
+    final data = (await db.collection('reports').doc(r!.id).get()).data()!;
+    expect(data['provinceTh'], isNull);
+    expect(data.containsKey('provinceTh'), isTrue);
+  });
 
-    test('clear() wipes storage', () async {
-      final service = CommunityReportsService();
-      await service.submit(
-        kind: ReportKind.pest,
-        conditionId: 'brown_planthopper',
-        conditionNameTh: 'เพลี้ยกระโดดสีน้ำตาล',
-        confidence: 0.88,
-        lat: 17.0,
-        lon: 99.0,
-      );
-      await service.clear();
-      expect(await service.all(), isEmpty);
+  test('skips healthy and low-confidence', () async {
+    expect(await submit(id: 'healthy'), isNull);
+    expect(await submit(conf: 0.5), isNull);
+    expect((await db.collection('reports').get()).docs, isEmpty);
+  });
+
+  test('returns null when signed out', () async {
+    service = build(signedIn: false);
+    expect(await submit(), isNull);
+    expect((await db.collection('reports').get()).docs, isEmpty);
+  });
+
+  test('two submits same day same condition -> one doc', () async {
+    await submit();
+    await submit(conf: 0.95);
+    expect((await db.collection('reports').get()).docs, hasLength(1));
+  });
+
+  test('clusters() parses docs, newest first', () async {
+    final now = DateTime.now();
+    await db.collection('clusters').doc('w4rq1_rice_blast').set({
+      'conditionId': 'rice_blast',
+      'conditionNameTh': 'โรคไหม้',
+      'kind': 'disease',
+      'geohash5': 'w4rq1',
+      'centerLat': 14.07,
+      'centerLng': 100.62,
+      'cellCount': 2,
+      'reportCount': 3,
+      'level': 'hot',
+      'provinceTh': 'ปทุมธานี',
+      'firstReport': Timestamp.fromDate(now.subtract(const Duration(days: 3))),
+      'lastReport': Timestamp.fromDate(now),
     });
+    await db.collection('clusters').doc('w4rq2_tungro').set({
+      'conditionId': 'tungro',
+      'conditionNameTh': 'ทังโก',
+      'geohash5': 'w4rq2',
+      'centerLat': 14.1,
+      'centerLng': 100.6,
+      'reportCount': 2,
+      'level': 'watch',
+      'firstReport': Timestamp.fromDate(now),
+      'lastReport': Timestamp.fromDate(now.subtract(const Duration(days: 1))),
+    });
+    final list = await service.clusters();
+    expect(list, hasLength(2));
+    expect(list.first.conditionId, 'rice_blast');
+    expect(list.first.isHot, isTrue);
+    expect(list.first.reportCount, 3);
+    expect(list.last.isHot, isFalse);
+    expect(list.last.kind, ReportKind.disease);
   });
 }

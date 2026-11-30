@@ -80,6 +80,15 @@ dependencies:
 
   # Geospatial — community disease surveillance
   dart_geohash: ^2.0.2
+  firebase_core: ^5.1.0
+  firebase_auth: ^7.0.1
+  cloud_firestore: ^7.1.0
+  firebase_messaging: ^17.0.1
+  cloud_functions: ^7.0.1
+  flutter_map: ^8.3.2
+  latlong2: ^0.10.1
+  flutter_local_notifications: ^23.0.2
+  firebase_storage: ^14.1.0
 
 dev_dependencies:
   flutter_test:
@@ -93,6 +102,9 @@ dev_dependencies:
   mocktail: ^1.0.3
   integration_test:
     sdk: flutter
+  fake_cloud_firestore: ^4.5.0
+  firebase_auth_mocks: ^0.16.0
+  sqflite_common_ffi: ^2.4.7
 
 flutter:
   uses-material-design: true
@@ -105,8 +117,10 @@ flutter:
     - assets/knowledge_base/
     # `.env.example` ships empty keys so the app boots even without a local override.
     # Developers copy it to `.env` (gitignored) to inject real credentials.
-    # `.env` is NOT listed as an asset because it's gitignored (CI can't access it).
-    # Instead, flutter_dotenv loads from a fallback strategy or .env.example.
+    # Both must be listed: flutter_dotenv can only read bundled assets, so an
+    # unlisted `.env` is silently ignored and the app falls back to empty keys.
+    # CI runs `cp .env.example .env` before building so the asset always exists.
+    - .env
     - .env.example
 
   # fonts:

@@ -3,3 +3,4 @@ brown_spot
 bacterial_leaf_blight
 tungro
 healthy
+other

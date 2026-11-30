@@ -1,0 +1,33 @@
+<section id="code-tflite" data-transition="fade">
+<h2>โค้ดวัดผล: แปลง INT8 และตรวจซ้ำบนมือถือ (Phase 6–7)</h2>
+<div class="cols">
+<div class="col col-code">
+<div class="code">
+<p>converter = tf.lite.TFLiteConverter.from_keras_model(model)</p>
+<p>converter.optimizations = [tf.lite.Optimize.DEFAULT]</p>
+<p>converter.representative_dataset = representative_dataset_gen  <span class="c"># 200 imgs</span></p>
+<p>converter.target_spec.supported_ops = [tf.lite.OpsSet.TFLITE_BUILTINS_INT8]</p>
+<p>converter.inference_input_type = tf.uint8</p>
+<p>converter.inference_output_type = tf.float32</p>
+<p>tflite_model = converter.convert()</p>
+<p>interpreter = tf.lite.Interpreter(model_path=str(tflite_path))  <span class="c"># Phase 7</span></p>
+<p><span class="k">for</span> img, label <span class="k">in</span> test_samples:</p>
+<p>&#160;&#160;&#160;&#160;img_uint8 = np.clip(np.round(img), 0, 255).astype(np.uint8)</p>
+<p>&#160;&#160;&#160;&#160;interpreter.set_tensor(input_index, img_uint8[np.newaxis])</p>
+<p>&#160;&#160;&#160;&#160;interpreter.invoke()</p>
+<p>&#160;&#160;&#160;&#160;tflite_y_pred.append(int(np.argmax(interpreter.get_tensor(output_index)[0])))</p>
+<p>tflite_acc = np.mean(np.array(tflite_y_pred) == np.array(tflite_y_true))</p>
+<p>acc_drop = test_acc - tflite_acc</p>
+<p><span class="k">if</span> acc_drop &gt; MAX_QUANTIZATION_DROP:  <span class="c"># 0.02</span></p>
+<p>&#160;&#160;&#160;&#160;sys.exit(1)</p>
+</div>
+</div>
+<div class="col">
+<div class="note"><h3>ทำไมต้อง INT8</h3><p>ลดขนาดจาก float32 ราว 4 เท่า เหลือ 2.59 MB และรันเร็วขึ้นบน CPU มือถือ โดยไม่ต้องใช้อินเทอร์เน็ต</p></div>
+<div class="note"><h3>วัดซ้ำบนไฟล์จริง</h3><p>ไม่เชื่อตัวเลข Keras อย่างเดียว เอาชุดทดสอบเดิมรันผ่าน TFLite Interpreter อีกรอบ แล้วเทียบกัน</p></div>
+<div class="note"><h3>ผลที่ได้</h3><p>โรค: 87.8% → 87.4% (ลด <span class="k">0.4 จุด</span>) · แมลง: 87.9% → 87.0% (ลด <span class="k">0.9 จุด</span>) ทั้งคู่ต่ำกว่าเพดาน 2 จุด</p></div>
+</div>
+</div>
+<div class="foot"><p>ที่มา: ml/disease_model/train.py Phase 6–7 (ย่อ)</p><p>6 / 13</p></div>
+<aside>ถ้าถามว่า representative dataset คืออะไร: รูปตัวอย่าง 200 รูปจากชุดเทรน ให้ตัวแปลงดูช่วงค่าจริงของแต่ละชั้น เพื่อกำหนด scale ของจำนวนเต็ม 8 บิตให้แม่น</aside>
+</section>

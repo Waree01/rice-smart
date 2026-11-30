@@ -1,3 +1,12 @@
+// ============================================================
+// diagnosis_history_service.dart
+// ------------------------------------------------------------
+// ไฟล์นี้ทำอะไร: บริการเก็บประวัติการวินิจฉัยโรค/ศัตรูข้าวของเกษตรกรบนเครื่อง เพื่อให้เปิดดูย้อนหลังและแก้ไขบันทึกได้
+//   ใช้ตาราง diagnosis_history ใน SQLite ผ่าน AppDatabase รองรับ CRUD ครบ
+//   ทุกครั้งที่โมเดล TFLite ตรวจเจอผลสำเร็จ หน้าสแกนจะเรียก add() เพื่อบันทึก
+//   มีการย้ายประวัติเก่าจาก SharedPreferences เข้าตารางครั้งเดียว เพื่อไม่ให้ข้อมูลผู้ใช้สูญหาย
+// ============================================================
+
 import 'dart:convert';
 
 import 'package:logger/logger.dart';
@@ -18,19 +27,29 @@ import 'app_database.dart';
 ///
 /// History originally saved to SharedPreferences (JSON) is migrated into
 /// the table once on first run so nothing is lost.
+///
+/// คลาส service ของประวัติการวินิจฉัย (เพิ่ม อ่าน แก้ไข ลบ)
 class DiagnosisHistoryService {
   DiagnosisHistoryService({AppDatabase? db, Logger? logger})
       : _logger = logger ?? Logger(),
         _appDb = db ?? AppDatabase();
 
+  /// ตัวบันทึก log
   final Logger _logger;
+
+  /// ตัวเปิดฐานข้อมูล SQLite ที่ใช้ร่วมกัน (ฉีดเข้ามาเพื่อให้ทดสอบได้)
   final AppDatabase _appDb;
+
+  /// ตัวสร้าง UUID สำหรับ id ของบันทึก
   static const _uuid = Uuid();
+
+  /// ชื่อตารางประวัติการวินิจฉัย
   static const _table = AppDatabase.diagnosisHistoryTable;
 
   /// Old SharedPreferences key, kept only so we can migrate + clear it.
   static const _legacyKey = 'diagnosis_history_v1';
 
+  /// ทางเข้าฐานข้อมูลภายในคลาส: เปิดและย้ายข้อมูลเก่า (ถ้ามี) ก่อนใช้งานเสมอ
   Future<Database> get _db async {
     final db = await _appDb.database;
     await _migrateLegacyIfNeeded(db);
@@ -40,6 +59,7 @@ class DiagnosisHistoryService {
   // ---- Create -------------------------------------------------------------
 
   /// Insert a diagnosis and return the saved record.
+  // สร้างบันทึกด้วย id ใหม่ แล้วเขียนลงตาราง (replace หาก id ซ้ำ)
   Future<DiagnosisRecord> add({
     required ReportKind kind,
     required String labelTh,
@@ -100,6 +120,7 @@ class DiagnosisHistoryService {
   /// Edit the farmer-facing fields of a saved record (its note and/or the
   /// Thai label when correcting a misread). Returns the number of rows
   /// changed (0 if the id no longer exists).
+  // รวบรวมเฉพาะฟิลด์ที่ส่งมา ถ้าไม่มีอะไรให้แก้ก็ไม่ต้องเรียกฐานข้อมูล
   Future<int> update(
     String id, {
     String? labelTh,
@@ -131,6 +152,7 @@ class DiagnosisHistoryService {
   }
 
   /// Wipe the whole history.
+  // ลบทุกแถวในตาราง (ไม่ลบตัวตาราง)
   Future<void> clear() async {
     final db = await _db;
     await db.delete(_table);
@@ -138,6 +160,7 @@ class DiagnosisHistoryService {
 
   // ---- Row <-> model mapping ----------------------------------------------
 
+  /// แปลงโมเดลเป็นแถว SQLite: enum เก็บเป็นชื่อ, เวลาเป็น ISO-8601
   Map<String, Object?> _toRow(DiagnosisRecord r) => {
         'id': r.id,
         'kind': r.kind.name,
@@ -151,6 +174,7 @@ class DiagnosisHistoryService {
         'detectedAt': r.detectedAt.toIso8601String(),
       };
 
+  /// แปลงแถวกลับเป็นโมเดล ถ้า kind ในฐานข้อมูลไม่รู้จักจะถือเป็นโรค (disease) เป็นค่าเริ่มต้น
   DiagnosisRecord _fromRow(Map<String, Object?> row) => DiagnosisRecord(
         id: row['id'] as String,
         kind: ReportKind.values.firstWhere(
@@ -169,8 +193,10 @@ class DiagnosisHistoryService {
 
   // ---- One-time migration from the old JSON store -------------------------
 
+  /// กันไม่ให้ตรวจ/ย้ายข้อมูลเก่าซ้ำในอายุของ service นี้
   bool _migrationChecked = false;
 
+  /// ย้ายประวัติจาก SharedPreferences เข้า SQLite (ignore ถ้า id ซ้ำ) แล้วลบคีย์เก่า ถ้าพังจะข้ามโดยไม่ทำให้แอปล้ม
   Future<void> _migrateLegacyIfNeeded(Database db) async {
     if (_migrationChecked) return;
     _migrationChecked = true;

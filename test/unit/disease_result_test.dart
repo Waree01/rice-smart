@@ -31,5 +31,28 @@ void main() {
         expect(make(s).severityLabelTh, isNotEmpty);
       }
     });
+
+    test('status defaults to identified', () {
+      final r = make(DiseaseSeverity.low);
+      expect(r.status, DiseaseResultStatus.identified);
+      expect(r.isUncertain, isFalse);
+      expect(r.isOutOfScope, isFalse);
+    });
+
+    test('status getters reflect uncertain and outOfScope', () {
+      DiseaseResult withStatus(DiseaseResultStatus st) => DiseaseResult(
+            diseaseName: 'x',
+            diseaseNameEn: 'x',
+            confidence: 0.5,
+            severity: DiseaseSeverity.low,
+            recommendation: '',
+            detectedAt: DateTime.now(),
+            status: st,
+          );
+      expect(withStatus(DiseaseResultStatus.uncertain).isUncertain, isTrue);
+      expect(withStatus(DiseaseResultStatus.uncertain).isOutOfScope, isFalse);
+      expect(withStatus(DiseaseResultStatus.outOfScope).isOutOfScope, isTrue);
+      expect(withStatus(DiseaseResultStatus.outOfScope).isUncertain, isFalse);
+    });
   });
 }

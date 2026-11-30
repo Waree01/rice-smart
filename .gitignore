@@ -106,3 +106,16 @@ doc/api/
 # Python
 __pycache__/
 *.pyc
+
+# ML training data (downloaded locally, never committed — see ml/*/README.md)
+ml/*/data/
+
+# Firebase
+functions/node_modules/
+functions/lib/
+firebase-debug.log
+.firebase/
+**/service-account*.json
+
+# Microsoft Office lock files
+~$*

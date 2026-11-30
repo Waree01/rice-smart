@@ -1,11 +1,27 @@
+// ============================================================
+// models/disease_result.dart
+// ------------------------------------------------------------
+// โมเดลผลลัพธ์จากตัวจำแนกโรคข้าว (DiseaseResult) และระดับความรุนแรง (DiseaseSeverity)
+// มีตัวช่วยแปลงระดับเป็นสีและข้อความภาษาไทย ใช้ในหน้าตรวจโรคและหน้าผลลัพธ์
+// ============================================================
+
 import 'package:flutter/material.dart';
 
 import '../core/theme/app_colors.dart';
 
 /// Severity band returned by the disease classifier.
+///
+/// (ภาษาไทย) ระดับความรุนแรงของโรค: เล็กน้อย, ปานกลาง, รุนแรง, วิกฤต
 enum DiseaseSeverity { low, medium, high, critical }
 
+/// Outcome class of an inference.
+///
+/// (ภาษาไทย) identified = ระบุได้, uncertain = ไม่แน่ใจ, outOfScope = รูปไม่ใช่ใบข้าว
+enum DiseaseResultStatus { identified, uncertain, outOfScope }
+
 /// Classifier output for a single image inference.
+///
+/// (ภาษาไทย) ผลการวิเคราะห์ภาพใบข้าวหนึ่งภาพ: ชื่อโรค ความมั่นใจ ความรุนแรง และคำแนะนำ
 class DiseaseResult {
   /// Localized Thai disease name, e.g. "โรคไหม้".
   final String diseaseName;
@@ -17,6 +33,10 @@ class DiseaseResult {
   final double confidence;
 
   final DiseaseSeverity severity;
+
+  /// Whether the model identified a disease, was unsure, or the photo is not
+  /// a rice leaf at all. (สถานะผลลัพธ์)
+  final DiseaseResultStatus status;
 
   /// Short treatment recommendation (Thai).
   final String recommendation;
@@ -39,9 +59,17 @@ class DiseaseResult {
     required this.detectedAt,
     this.details,
     this.imagePath,
+    this.status = DiseaseResultStatus.identified,
   });
 
+  /// True when the model could not commit to a disease.
+  bool get isUncertain => status == DiseaseResultStatus.uncertain;
+
+  /// True when the photo was judged not to be a rice leaf.
+  bool get isOutOfScope => status == DiseaseResultStatus.outOfScope;
+
   /// Colour token for the severity badge.
+  // แปลงระดับความรุนแรงเป็นสีจาก AppColors
   Color get severityColor {
     switch (severity) {
       case DiseaseSeverity.low:
@@ -56,6 +84,7 @@ class DiseaseResult {
   }
 
   /// Thai label for the severity band.
+  // แปลงระดับความรุนแรงเป็นข้อความภาษาไทย
   String get severityLabelTh {
     switch (severity) {
       case DiseaseSeverity.low:

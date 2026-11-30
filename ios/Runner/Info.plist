@@ -59,6 +59,10 @@
 	<string>RiceSmart ใช้ Speech Recognition เพื่อแปลงเสียงเป็นข้อความ</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>RiceSmart ใช้ตำแหน่งเพื่อพยากรณ์อากาศและระบุการระบาดของโรคในชุมชน (geohash 4.9km cell)</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>

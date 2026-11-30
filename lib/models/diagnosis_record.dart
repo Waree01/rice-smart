@@ -1,3 +1,10 @@
+// ============================================================
+// models/diagnosis_record.dart
+// ------------------------------------------------------------
+// โมเดลประวัติการวินิจฉัยที่ผู้ใช้บันทึกไว้ดูย้อนหลัง (DiagnosisRecord) เก็บผลตรวจโรค/ศัตรูพืช
+// ทุกครั้งไม่ว่าความมั่นใจเท่าใด พร้อมโน้ตที่แก้ไขได้ ใช้ในหน้าประวัติการวินิจฉัย
+// ============================================================
+
 import 'community_report.dart' show ReportKind;
 
 /// One saved diagnosis result the farmer can revisit later.
@@ -6,6 +13,8 @@ import 'community_report.dart' show ReportKind;
 /// a personal history of what they scanned, when, and what the model
 /// found — regardless of confidence (unlike the review queue, which only
 /// keeps the low-confidence samples for the admin labelling loop).
+///
+/// (ภาษาไทย) ผลวินิจฉัยหนึ่งครั้งที่บันทึกในประวัติของเกษตรกร
 class DiagnosisRecord {
   final String id;
   final ReportKind kind;
@@ -49,6 +58,7 @@ class DiagnosisRecord {
     this.note,
   });
 
+  /// จริงเมื่อเป็นผลการตรวจศัตรูพืช (ไม่ใช่โรค)
   bool get isPest => kind == ReportKind.pest;
 
   /// Returns a copy with the given fields replaced. Used by the Update
@@ -70,6 +80,7 @@ class DiagnosisRecord {
         note: note ?? this.note,
       );
 
+  /// แปลงอ็อบเจกต์เป็น JSON (Map) เพื่อบันทึกลงที่เก็บข้อมูลในเครื่อง
   Map<String, dynamic> toJson() => {
         'id': id,
         'kind': kind.name,
@@ -83,6 +94,7 @@ class DiagnosisRecord {
         'detectedAt': detectedAt.toIso8601String(),
       };
 
+  /// สร้างอ็อบเจกต์จาก JSON ที่เคยบันทึกไว้ — ใส่ค่าเริ่มต้นเมื่อฟิลด์ขาดหาย เพื่อรองรับข้อมูลรุ่นเก่า
   factory DiagnosisRecord.fromJson(Map<String, dynamic> json) =>
       DiagnosisRecord(
         id: json['id'] as String,

@@ -1,0 +1,19 @@
+<section id="pest-results" data-transition="fade">
+<h2>โมเดลแมลงศัตรูข้าว: ผลรายคลาสบนชุดทดสอบ 231 รูป</h2>
+<div class="stats">
+<div class="stat"><p class="num">87.9%</p><p class="lbl">Test accuracy (Keras)</p></div>
+<div class="stat"><p class="num">87.0%</p><p class="lbl">Test accuracy (TFLite INT8 บนมือถือ)</p></div>
+<div class="stat gold"><p class="num">0.868</p><p class="lbl">Macro F1 (เฉลี่ยทุกคลาสเท่ากัน)</p></div>
+</div>
+<table>
+<tr class="head"><th style="width:24%">คลาส</th><th style="width:28%">ชื่อไทย</th><th style="width:12%" class="num">Precision</th><th style="width:12%" class="num">Recall</th><th style="width:12%" class="num">F1</th><th style="width:12%" class="num">รูปทดสอบ</th></tr>
+<tr><td>brown_planthopper</td><td>เพลี้ยกระโดดสีน้ำตาล</td><td class="num warn">0.788</td><td class="num warn">0.722</td><td class="num warn">0.754</td><td class="num">36</td></tr>
+<tr class="band"><td>rice_stem_borer</td><td>หนอนกอข้าว</td><td class="num">0.885</td><td class="num">0.932</td><td class="num">0.908</td><td class="num">74</td></tr>
+<tr><td>rice_leaffolder</td><td>หนอนห่อใบข้าว</td><td class="num">0.904</td><td class="num">0.904</td><td class="num">0.904</td><td class="num">73</td></tr>
+<tr class="band"><td>rice_leafhopper</td><td>เพลี้ยจักจั่นสีเขียว</td><td class="num">0.833</td><td class="num">0.800</td><td class="num">0.816</td><td class="num">25</td></tr>
+<tr><td>rice_gall_midge</td><td>แมลงบั่ว</td><td class="num hi">0.957</td><td class="num hi">0.957</td><td class="num hi">0.957</td><td class="num">23</td></tr>
+<tr class="total"><td>เฉลี่ย (macro)</td><td></td><td class="num hi">0.873</td><td class="num hi">0.863</td><td class="num hi">0.868</td><td class="num hi">231</td></tr>
+</table>
+<div class="foot"><p>ที่มา: ml/pest_model/training_report.json</p><p>10 / 13</p></div>
+<aside>บอกตรงๆ ว่าชุดข้อมูลแมลงเล็กและไม่สมดุล (23–74 รูปต่อคลาส) ตัวเลขรายคลาสจึงแกว่งได้มาก เพลี้ยกระโดดสีน้ำตาลคือจุดอ่อน ซึ่งเป็นแมลงที่สำคัญทางเศรษฐกิจมากสุดด้วย</aside>
+</section>

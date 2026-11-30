@@ -1,0 +1,38 @@
+<section id="done-quality" data-transition="fade">
+<p class="eyebrow">3 · งานที่ทำเสร็จแล้ว</p>
+<h2>คุณภาพโค้ด ความปลอดภัย และเอกสาร</h2>
+<div class="stats">
+<div class="stat"><p class="num">168</p><p class="lbl">กรณีทดสอบอัตโนมัติ (Dart 134 · Cloud Functions และ Rules 34)</p></div>
+<div class="stat"><p class="num">6 งาน</p><p class="lbl">ใน CI ทุกครั้งที่ push: analyze · test · SAST · dependencies · secrets · build Android</p></div>
+<div class="stat"><p class="num">42</p><p class="lbl">commit บน GitHub · ทุกการเปลี่ยนแปลงผ่าน Pull Request</p></div>
+<div class="stat gold"><p class="num">7 ฉบับ</p><p class="lbl">เอกสารโครงงานที่จัดทำแล้ว</p></div>
+</div>
+<div class="cols">
+<div class="col">
+<div class="card">
+<h3>Quality gates ใน GitHub Actions</h3>
+<ul>
+<li>flutter analyze ต้องไม่มี warning และ dart format ครบ</li>
+<li>flutter test พร้อม coverage เกณฑ์ขั้นต่ำ 80%</li>
+<li>Semgrep (SAST) · Trivy (ช่องโหว่ใน dependencies)</li>
+<li>TruffleHog และ Gitleaks ตรวจคีย์หลุดในโค้ด</li>
+<li>คีย์ API อยู่ใน .env นอก git · Firebase service account ไม่อยู่ในโปรเจกต์</li>
+</ul>
+</div>
+</div>
+<div class="col">
+<div class="card gold">
+<h3>เอกสารที่จัดทำแล้ว</h3>
+<ul>
+<li>Project Charter (Lab 1) และบทที่ 1 บทนำ</li>
+<li>บทที่ 3 Use Case Description 12 use case + Use Case และ ER Diagram</li>
+<li>Backend Design (สเปก Firestore, Rules, Functions) และคู่มือตั้งค่า Firebase</li>
+<li>คู่มือเทรนโมเดล (Runbook) และรายงานผลการประเมินโมเดล</li>
+<li>Mockup หน้าจอใน Figma และสถาปัตยกรรมระบบ</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="foot"><p>RiceSmart · รายงานความคืบหน้าครั้งที่ 1</p><p class="pg"></p></div>
+<aside>ชี้ว่าโครงงานเดี่ยวใช้ CI เป็นผู้ตรวจงานแทนเพื่อนร่วมทีม ทุกฟีเจอร์ต้องผ่าน analyzer เทสต์ และสแกนความปลอดภัยก่อนรวมเข้า main</aside>
+</section>

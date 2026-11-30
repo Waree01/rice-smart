@@ -1,0 +1,287 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isAdmin() {
+      return signedIn() && request.auth.token.get('admin', false) == true;
+    }
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+    function nullOrString(v, maxLen) {
+      return v == null || (v is string && v.size() <= maxLen);
+    }
+    function nullOrGeohash(v, len) {
+      return v == null || (v is string && v.size() == len);
+    }
+
+    // ---- users ----
+    function validUserShape() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['displayName', 'email', 'role', 'provinceTh',
+                               'geohash5', 'geohash4', 'createdAt', 'updatedAt',
+                               'status', 'labelCount', 'demo'])
+        && d.keys().hasAll(['displayName', 'role'])
+        && d.displayName is string && d.displayName.size() <= 80
+        && (!('provinceTh' in d) || nullOrString(d.provinceTh, 40))
+        && (!('geohash5' in d) || nullOrGeohash(d.geohash5, 5))
+        && (!('geohash4' in d) || nullOrGeohash(d.geohash4, 4))
+        && (!('status' in d) || d.status in ['active', 'suspended'])
+        && (!('labelCount' in d) || d.labelCount is int)
+        // Seed marker (functions/src/scripts/seed-demo.ts); only the admin SDK sets it.
+        && (!('demo' in d) || d.demo is bool);
+    }
+    // A missing user doc counts as active (accounts created before the doc).
+    function notSuspended() {
+      let ref = /databases/$(database)/documents/users/$(request.auth.uid);
+      return !exists(ref) || get(ref).data.get('status', 'active') != 'suspended';
+    }
+    function emailMatchesToken() {
+      return !('email' in request.auth.token)
+        || request.resource.data.get('email', null) == request.auth.token.email;
+    }
+
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if isOwner(uid)
+        && validUserShape()
+        && emailMatchesToken()
+        && !('status' in request.resource.data)
+        && !('labelCount' in request.resource.data)
+        && !('demo' in request.resource.data)
+        && request.resource.data.role == 'farmer';
+      allow update: if validUserShape()
+        && (isAdmin()
+            || (isOwner(uid)
+                && emailMatchesToken()
+                && !request.resource.data.diff(resource.data).affectedKeys()
+                      .hasAny(['role', 'status', 'labelCount', 'demo'])));
+      allow delete: if false;
+    }
+
+    // ---- reports (create-only; one per uid+condition+UTC day) ----
+    function validReport(id) {
+      let d = request.resource.data;
+      let day = int(request.time.toMillis() / 86400000);
+      let prefix = request.auth.uid + '_' + d.conditionId + '_';
+      return d.keys().hasOnly(['uid', 'kind', 'conditionId', 'conditionNameTh',
+                               'confidence', 'geohash5', 'geohash4',
+                               'provinceTh', 'reportedAt'])
+        && d.keys().hasAll(['uid', 'kind', 'conditionId', 'conditionNameTh',
+                            'confidence', 'geohash5', 'geohash4', 'reportedAt'])
+        && d.uid == request.auth.uid
+        && d.kind in ['disease', 'pest']
+        && d.conditionId is string
+        && d.conditionId.size() >= 1 && d.conditionId.size() <= 40
+        && d.conditionId.matches('^[a-z0-9_]+$')
+        && d.conditionId != 'healthy'
+        && d.conditionNameTh is string
+        && d.conditionNameTh.size() >= 1 && d.conditionNameTh.size() <= 60
+        && d.confidence is number && d.confidence >= 0.55 && d.confidence <= 1
+        && d.geohash5 is string && d.geohash5.size() == 5
+        && d.geohash5.matches('^[0-9b-hjkmnp-z]{5}$')
+        && d.geohash4 == d.geohash5[0:4]
+        && (!('provinceTh' in d) || nullOrString(d.provinceTh, 40))
+        && d.reportedAt == request.time
+        // Dedup id; day-1 tolerates writes queued offline across midnight UTC.
+        && (id == prefix + string(day) || id == prefix + string(day - 1));
+    }
+
+    match /reports/{id} {
+      allow create: if signedIn() && validReport(id);
+      allow read: if isAdmin();
+      allow update, delete: if false;
+    }
+
+    // Written only by Cloud Functions (admin SDK bypasses rules).
+    match /clusters/{id} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // ---- alerts ----
+    // Limitation: rules cannot loop, so only the first element of
+    // targetGeohash4 is type/size checked (list size is capped at 9).
+    function validAlert() {
+      let d = request.resource.data;
+      return d.radiusKm is number && d.radiusKm >= 1 && d.radiusKm <= 20
+        && d.targetGeohash4 is list
+        && d.targetGeohash4.size() >= 1 && d.targetGeohash4.size() <= 9
+        && d.targetGeohash4[0] is string && d.targetGeohash4[0].size() == 4
+        && d.message is string && d.message.size() >= 1 && d.message.size() <= 300
+        && d.areaLabel is string && d.areaLabel.size() >= 1 && d.areaLabel.size() <= 80
+        && d.conditionNameTh is string
+        && d.conditionNameTh.size() >= 1 && d.conditionNameTh.size() <= 60
+        && d.conditionId is string && d.conditionId.size() <= 40
+        && d.geohash5 is string && d.geohash5.size() == 5
+        && d.active is bool
+        && d.expiresAt is timestamp
+        && d.pointCount is int;
+    }
+
+    match /alerts/{id} {
+      allow read: if signedIn();
+      allow create: if isAdmin() && validAlert();
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active'])
+        && request.resource.data.active is bool;
+      allow delete: if false;
+    }
+
+    // ---- review_samples (active-learning queue; farmer writes, admin labels) ----
+    function ownImagePath(folder, id) {
+      return folder + '/' + request.auth.uid + '/' + id + '.jpg';
+    }
+    function validReviewCreate(id) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['uid', 'kind', 'aiGuessId', 'aiGuessTh', 'confidence',
+                               'imagePath', 'status', 'correctedLabelId',
+                               'createdAt', 'reviewedAt', 'reviewedBy'])
+        && d.keys().hasAll(['uid', 'kind', 'aiGuessId', 'aiGuessTh', 'confidence',
+                            'status', 'createdAt'])
+        && d.uid == request.auth.uid
+        && d.kind in ['disease', 'pest']
+        && d.aiGuessId is string
+        && d.aiGuessId.size() >= 1 && d.aiGuessId.size() <= 40
+        && d.aiGuessId.matches('^[a-z0-9_]+$')
+        && d.aiGuessTh is string
+        && d.aiGuessTh.size() >= 1 && d.aiGuessTh.size() <= 60
+        && d.confidence is number && d.confidence >= 0 && d.confidence < 0.75
+        && (d.get('imagePath', null) == null
+            || d.imagePath == ownImagePath('review_images', id))
+        && d.status == 'pending'
+        && d.get('correctedLabelId', null) == null
+        && d.createdAt == request.time
+        && d.get('reviewedAt', null) == null
+        && d.get('reviewedBy', null) == null;
+    }
+    function validReviewLabel() {
+      let d = request.resource.data;
+      return request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'correctedLabelId', 'reviewedAt', 'reviewedBy'])
+        && d.status in ['labeled', 'skipped']
+        && (d.status == 'skipped'
+            ? d.get('correctedLabelId', null) == null
+            : (d.correctedLabelId is string
+               && d.correctedLabelId.size() >= 1 && d.correctedLabelId.size() <= 40
+               && d.correctedLabelId.matches('^[a-z0-9_]+$')))
+        && d.reviewedBy == request.auth.uid
+        && d.reviewedAt == request.time;
+    }
+
+    match /review_samples/{id} {
+      allow create: if signedIn() && notSuspended() && validReviewCreate(id);
+      allow read: if isAdmin();
+      allow update: if isAdmin() && resource.data.status == 'pending' && validReviewLabel();
+      allow delete: if false;
+    }
+
+    // ---- training_samples (admin-curated dataset) ----
+    function validTrainingShape() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['kind', 'labelId', 'imagePath', 'note', 'source',
+                               'createdAt', 'updatedAt'])
+        && d.keys().hasAll(['kind', 'labelId', 'source', 'createdAt', 'updatedAt'])
+        && d.kind in ['disease', 'pest']
+        && d.labelId is string
+        && d.labelId.size() >= 1 && d.labelId.size() <= 40
+        && d.labelId.matches('^[a-z0-9_]+$')
+        && (!('imagePath' in d) || nullOrString(d.imagePath, 200))
+        && (!('note' in d) || nullOrString(d.note, 500))
+        && d.source in ['manual', 'review', 'community']
+        && d.createdAt is timestamp
+        && d.updatedAt == request.time;
+    }
+
+    match /training_samples/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && validTrainingShape();
+      allow update: if isAdmin() && validTrainingShape()
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAdmin();
+    }
+
+    // ---- posts (community feed) ----
+    // Limitations: rules cannot loop, so likedBy/comments are validated
+    // through set difference and list-slice equality (see BACKEND_DESIGN.md);
+    // likedBy <= 5000 and comments <= 200 per post.
+    function validPostCreate(id) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['authorId', 'authorName', 'provinceTh', 'text',
+                               'imagePath', 'isOfficial', 'createdAt', 'updatedAt',
+                               'likedBy', 'comments'])
+        && d.keys().hasAll(['authorId', 'authorName', 'text', 'isOfficial',
+                            'createdAt', 'likedBy', 'comments'])
+        && d.authorId == request.auth.uid
+        && d.authorName is string
+        && d.authorName.size() >= 1 && d.authorName.size() <= 80
+        && (!('provinceTh' in d) || nullOrString(d.provinceTh, 40))
+        && d.text is string && d.text.size() <= 1000
+        && (d.get('imagePath', null) == null
+            || d.imagePath == ownImagePath('post_images', id))
+        && d.isOfficial is bool
+        && (!d.isOfficial || isAdmin())
+        && d.createdAt == request.time
+        && d.get('updatedAt', null) == null
+        && d.likedBy == []
+        && d.comments == []
+        && (d.text.size() > 0 || d.get('imagePath', null) != null);
+    }
+    function validLikeToggle() {
+      let n = request.resource.data.likedBy;
+      let o = resource.data.likedBy;
+      let added = n.toSet().difference(o.toSet());
+      let removed = o.toSet().difference(n.toSet());
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likedBy'])
+        && n is list && n.size() <= 5000
+        && ((added == [request.auth.uid].toSet()
+             && removed.size() == 0
+             && n.size() == o.size() + 1)
+            || (removed == [request.auth.uid].toSet()
+                && added.size() == 0
+                && n.size() == o.size() - 1));
+    }
+    function validCommentAppend() {
+      let n = request.resource.data.comments;
+      let o = resource.data.comments;
+      let c = n[o.size()];
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['comments'])
+        && n is list && n.size() == o.size() + 1 && n.size() <= 200
+        && n[0:o.size()] == o
+        && c is map
+        && c.keys().hasOnly(['id', 'authorId', 'authorName', 'text', 'createdAt'])
+        && c.keys().hasAll(['id', 'authorId', 'authorName', 'text', 'createdAt'])
+        && c.id is string
+        && c.authorId == request.auth.uid
+        && c.authorName is string && c.authorName.size() >= 1 && c.authorName.size() <= 80
+        && c.text is string && c.text.size() >= 1 && c.text.size() <= 500
+        && c.createdAt is timestamp
+        && notSuspended();
+    }
+    function validAuthorEdit(id) {
+      let d = request.resource.data;
+      return isOwner(resource.data.authorId)
+        && d.diff(resource.data).affectedKeys().hasOnly(['text', 'imagePath', 'updatedAt'])
+        && d.updatedAt == request.time
+        && d.text is string && d.text.size() <= 1000
+        && (d.get('imagePath', null) == null
+            || d.imagePath == 'post_images/' + resource.data.authorId + '/' + id + '.jpg');
+    }
+
+    match /posts/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn() && notSuspended() && validPostCreate(id);
+      allow update: if signedIn()
+        && (validLikeToggle() || validCommentAppend() || validAuthorEdit(id));
+      allow delete: if isAdmin()
+        || (isOwner(resource.data.authorId) && resource.data.isOfficial == false);
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

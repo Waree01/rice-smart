@@ -1,8 +1,17 @@
-import 'dart:math' as math;
+// ============================================================
+// outbreak_map_screen.dart
+// ------------------------------------------------------------
+// ไฟล์นี้ทำอะไร: หน้าแผนที่เฝ้าระวังการระบาดของแอดมิน: แผนที่จริง (flutter_map + OpenStreetMap)
+// วาดวงรัศมี 5 กม. และหมุดของแต่ละ cluster (แดง = ระบาด, เหลือง = เฝ้าระวัง)
+// พร้อมการ์ดเตือนของ cluster ที่เกินเกณฑ์ แตะเพื่อไปหน้า outbreak_detail_screen.dart
+// ============================================================
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../models/community_report.dart';
@@ -11,9 +20,8 @@ import '../widgets/admin_bottom_nav.dart';
 
 /// Outbreak surveillance map (mockup screen 11).
 ///
-/// Renders hot [OutbreakCluster]s as a stylized pin map with a 5 km
-/// watch radius, plus an alert banner per cluster that opens the
-/// broadcast confirmation screen.
+/// Draws every [OutbreakCluster] on a real OpenStreetMap map with a 5 km
+/// circle, plus a card per hot cluster that opens the broadcast screen.
 class OutbreakMapScreen extends ConsumerWidget {
   const OutbreakMapScreen({super.key});
 
@@ -35,11 +43,14 @@ class OutbreakMapScreen extends ConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('โหลดแผนที่ไม่สำเร็จ: $e')),
         data: (list) {
-          final hot = list.where((c) => c.reportCount >= 3).toList();
+          final hot = list.where((c) => c.isHot).toList();
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              _MapView(pointCount: hot.isEmpty ? 0 : hot.first.reportCount),
+              _MapView(
+                clusters: list,
+                onTap: (c) => context.push('/admin/outbreak', extra: c),
+              ),
               const SizedBox(height: 12),
               const _Legend(),
               const SizedBox(height: 16),
@@ -72,139 +83,140 @@ class OutbreakMapScreen extends ConsumerWidget {
   }
 }
 
-class _MapView extends StatelessWidget {
-  final int pointCount;
-  const _MapView({required this.pointCount});
+/// Real map: one 5 km circle + tappable marker per cluster.
+/// ไม่มี cluster -> กึ่งกลางประเทศไทย; มี -> ปรับกรอบให้เห็นทุก cluster
+class _MapView extends StatefulWidget {
+  final List<OutbreakCluster> clusters;
+  final void Function(OutbreakCluster) onTap;
+  const _MapView({required this.clusters, required this.onTap});
+
+  @override
+  State<_MapView> createState() => _MapViewState();
+}
+
+class _MapViewState extends State<_MapView> {
+  static const _radiusM = 5000.0;
+
+  final _controller = MapController();
+
+  List<LatLng> _points(List<OutbreakCluster> l) =>
+      l.map((c) => LatLng(c.centerLat, c.centerLng)).toList();
+
+  /// Re-fit the camera when the cluster set changes (e.g. clusters arriving
+  /// after the first empty snapshot).
+  @override
+  void didUpdateWidget(covariant _MapView old) {
+    super.didUpdateWidget(old);
+    if (!listEquals(_points(old.clusters), _points(widget.clusters))) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _refit());
+    }
+  }
+
+  void _refit() {
+    if (!mounted) return;
+    final points = _points(widget.clusters);
+    try {
+      if (points.isEmpty) {
+        _controller.move(const LatLng(15.87, 100.99), 5.5);
+      } else if (points.length == 1) {
+        _controller.move(points.first, 11);
+      } else {
+        _controller.fitCamera(
+          CameraFit.coordinates(
+            coordinates: points,
+            padding: const EdgeInsets.all(48),
+            maxZoom: 12,
+          ),
+        );
+      }
+    } catch (_) {
+      // Map not ready yet; the next cluster change will refit.
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final clusters = widget.clusters;
+    final onTap = widget.onTap;
+    final points = _points(clusters);
+    final options = points.isEmpty
+        ? const MapOptions(
+            initialCenter: LatLng(15.87, 100.99),
+            initialZoom: 5.5,
+          )
+        : (points.length == 1
+            ? MapOptions(initialCenter: points.first, initialZoom: 11)
+            : MapOptions(
+                initialCameraFit: CameraFit.coordinates(
+                  coordinates: points,
+                  padding: const EdgeInsets.all(48),
+                  maxZoom: 12,
+                ),
+              ));
+
+    Color colorOf(OutbreakCluster c) =>
+        c.isHot ? AppColors.error : AppColors.adminAmber;
+
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
       child: AspectRatio(
         aspectRatio: 1.1,
-        child: CustomPaint(
-          painter: _MapPainter(pointCount: pointCount),
-          child: pointCount > 0
-              ? Align(
-                  alignment: const Alignment(-0.35, -0.78),
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: AppColors.error,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      '$pointCount จุด',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
+        child: FlutterMap(
+          mapController: _controller,
+          options: options,
+          children: [
+            TileLayer(
+              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+              userAgentPackageName: 'com.nenoteerawat.rice_smart',
+            ),
+            CircleLayer(
+              circles: [
+                for (final c in clusters)
+                  CircleMarker(
+                    point: LatLng(c.centerLat, c.centerLng),
+                    radius: _radiusM,
+                    useRadiusInMeter: true,
+                    color: colorOf(c).withValues(alpha: 0.18),
+                    borderColor: colorOf(c),
+                    borderStrokeWidth: 1.5,
+                  ),
+              ],
+            ),
+            MarkerLayer(
+              markers: [
+                for (final c in clusters)
+                  Marker(
+                    point: LatLng(c.centerLat, c.centerLng),
+                    width: 40,
+                    height: 40,
+                    child: GestureDetector(
+                      onTap: () => onTap(c),
+                      child: Icon(
+                        Icons.location_on,
+                        color: colorOf(c),
+                        size: 36,
                       ),
                     ),
                   ),
-                )
-              : const SizedBox.shrink(),
+              ],
+            ),
+            const SimpleAttributionWidget(
+              source: Text('© OpenStreetMap contributors'),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _MapPainter extends CustomPainter {
-  final int pointCount;
-  _MapPainter({required this.pointCount});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    // Paddy-field backdrop — alternating green bands.
-    final band1 = Paint()..color = const Color(0xFFEAF3DE);
-    final band2 = Paint()..color = const Color(0xFFE1E9D4);
-    const bandH = 22.0;
-    for (var y = 0.0; y < size.height; y += bandH * 2) {
-      canvas.drawRect(Rect.fromLTWH(0, y, size.width, bandH), band1);
-      canvas.drawRect(
-        Rect.fromLTWH(0, y + bandH, size.width, bandH),
-        band2,
-      );
-    }
-
-    // Roads.
-    final road = Paint()..color = Colors.white;
-    canvas.drawRect(
-      Rect.fromLTWH(0, size.height * 0.54, size.width, 6),
-      road,
-    );
-    canvas.drawRect(
-      Rect.fromLTWH(size.width * 0.40, 0, 6, size.height),
-      road,
-    );
-
-    if (pointCount <= 0) return;
-
-    // 5 km watch radius around the cluster centroid.
-    final center = Offset(size.width * 0.34, size.height * 0.42);
-    final radius = size.width * 0.30;
-    canvas.drawCircle(
-      center,
-      radius,
-      Paint()..color = AppColors.error.withValues(alpha: 0.12),
-    );
-    _drawDashedCircle(canvas, center, radius);
-
-    // Red pins clustered inside the radius (deterministic scatter).
-    final rng = math.Random(7);
-    final pins = math.min(pointCount, 14);
-    for (var i = 0; i < pins; i++) {
-      final a = rng.nextDouble() * math.pi * 2;
-      final r = radius * (0.2 + rng.nextDouble() * 0.7);
-      final p = center + Offset(math.cos(a) * r, math.sin(a) * r);
-      _drawPin(canvas, p, AppColors.error);
-    }
-    // A couple of amber watch pins outside the cluster.
-    _drawPin(
-      canvas,
-      Offset(size.width * 0.78, size.height * 0.72),
-      AppColors.adminAmber,
-    );
-    _drawPin(
-      canvas,
-      Offset(size.width * 0.86, size.height * 0.82),
-      AppColors.adminAmber,
-    );
-  }
-
-  void _drawDashedCircle(Canvas canvas, Offset center, double radius) {
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5
-      ..color = AppColors.error;
-    const dashes = 40;
-    for (var i = 0; i < dashes; i++) {
-      if (i.isOdd) continue;
-      final a0 = (i / dashes) * math.pi * 2;
-      final a1 = ((i + 1) / dashes) * math.pi * 2;
-      final rect = Rect.fromCircle(center: center, radius: radius);
-      canvas.drawArc(rect, a0, a1 - a0, false, paint);
-    }
-  }
-
-  void _drawPin(Canvas canvas, Offset p, Color color) {
-    canvas.drawCircle(p, 6, Paint()..color = color);
-    canvas.drawCircle(
-      p,
-      6,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5
-        ..color = Colors.white,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _MapPainter old) => old.pointCount != pointCount;
-}
-
+/// คำอธิบายสีหมุด: แดง = กำลังระบาด, เหลือง = เฝ้าระวัง
 class _Legend extends StatelessWidget {
   const _Legend();
   @override
@@ -219,6 +231,7 @@ class _Legend extends StatelessWidget {
   }
 }
 
+/// จุดสี + ข้อความ 1 รายการในคำอธิบาย
 class _Dot extends StatelessWidget {
   final Color color;
   final String label;
@@ -242,6 +255,7 @@ class _Dot extends StatelessWidget {
   }
 }
 
+/// การ์ดเตือนของ cluster หนึ่งรายการ (ชื่อโรค · จังหวัด · จำนวนจุด) แตะเพื่อเปิดรายละเอียด
 class _OutbreakAlertCard extends StatelessWidget {
   final OutbreakCluster cluster;
   final VoidCallback onTap;
@@ -265,7 +279,7 @@ class _OutbreakAlertCard extends StatelessWidget {
           ),
         ),
         subtitle: Text(
-          '${cluster.reportCount} จุด ใน 5 กม. · เกินเกณฑ์การระบาด',
+          '${cluster.reportCount} ราย ใน 5 กม. · เกินเกณฑ์การระบาด',
           style: const TextStyle(color: AppColors.redInk),
         ),
         trailing: const Icon(Icons.chevron_right, color: AppColors.redInk),
